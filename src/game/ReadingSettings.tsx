@@ -59,6 +59,16 @@ export function ReadingSettings({
         />
         显示当前音乐名
       </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={value.reduceMotion}
+          onChange={(e) =>
+            onChange({ ...value, reduceMotion: e.target.checked })
+          }
+        />
+        减弱动态效果（关闭闪烁与过渡动画）
+      </label>
       <p>
         Space／右方向键继续，左方向键回退。逐字显示时首次继续补全文字。自动与快进会在离开页面或打开面板时停止。
       </p>

@@ -1854,3 +1854,19 @@ button {
     --character-x: 80%;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .player-root *,
+  .player-root *::before,
+  .player-root *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.player-root.reduce-motion *,
+.player-root.reduce-motion *::before,
+.player-root.reduce-motion *::after {
+  scroll-behavior: auto !important;
+  animation: none !important;
+  transition: none !important;
+}
