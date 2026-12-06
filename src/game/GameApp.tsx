@@ -20,6 +20,9 @@ import { SaveRecovery } from "./SaveRecovery";
 import { PlayerDialog } from "./PlayerDialog";
 import { MinigameHost } from "./MinigameHost";
 import { HeruOverlay } from "./HeruOverlay";
+import { ParallaxStage } from "./ParallaxStage";
+import { HotspotLayer } from "./HotspotLayer";
+import { PlayerFlowchart } from "./PlayerFlowchart";
 import type { MinigameDefinition } from "../engine/types";
 import {
   PlayerSlots,
@@ -253,6 +256,10 @@ export function GameSession({
     store.setAudio(audio.volume, audio.muted, false);
   }, [store, initialPreferences]);
   const [selectedMaterial, setSelectedMaterial] = useState<string>();
+  const [chapterView, setChapterView] = useState<"flowchart" | "list">("flowchart");
+  const [synthPick, setSynthPick] = useState<string[]>([]);
+  const [synthFeedback, setSynthFeedback] = useState("");
+  const [choiceTimeLeft, setChoiceTimeLeft] = useState<number>(0);
   useEffect(() => {
     if (panel === "music" && selectedMaterial) {
       const item = document.querySelector<HTMLElement>(
@@ -317,6 +324,42 @@ export function GameSession({
   const node = store.runtime.node,
     line = store.runtime.line,
     choices = store.runtime.choices;
+  useEffect(() => {
+    const limit = node?.choiceTimeLimit;
+    if (
+      !started ||
+      !limit ||
+      !choices.length ||
+      store.runtime.pendingMinigame ||
+      activeMenuMinigame ||
+      panel ||
+      confirmation
+    ) {
+      setChoiceTimeLeft(0);
+      return;
+    }
+    setChoiceTimeLeft(limit);
+    const id = window.setInterval(() => {
+      setChoiceTimeLeft((prev) => {
+        const next = Math.max(0, +(prev - 0.1).toFixed(1));
+        if (next === 0) {
+          queueMicrotask(() => store.timeoutChoice());
+        }
+        return next;
+      });
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [
+    started,
+    node?.id,
+    node?.choiceTimeLimit,
+    choices.length,
+    store.runtime.pendingMinigame,
+    activeMenuMinigame,
+    panel,
+    confirmation,
+    store,
+  ]);
   const invoke = (action: () => unknown) => {
     try {
       action();
@@ -1026,37 +1069,71 @@ export function GameSession({
             </>
           ) : panel === "chapters" ? (
             <>
-              <input
-                aria-label="搜索章节"
-                placeholder="搜索已读章节"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              <div className="chapter-grid">
-                {project.nodes
-                  .filter(
-                    (n) =>
-                      n.playable !== false &&
-                      save.visitedNodes.includes(n.id) &&
-                      n.title.includes(search),
-                  )
-                  .map((n) => (
-                    <button
-                      key={n.id}
-                      onClick={() =>
-                        confirm(
-                          "跳转将改变当前剧情位置并保存自动进度。继续？",
-                          () => {
-                            invoke(() => store.jump(n.id));
-                            setPanel(null);
-                          },
-                        )
-                      }
-                    >
-                      {n.title}
-                    </button>
-                  ))}
+              <div className="chapter-view-tabs">
+                <button
+                  type="button"
+                  className={chapterView === "flowchart" ? "primary" : ""}
+                  onClick={() => setChapterView("flowchart")}
+                >
+                  剧情树视图
+                </button>
+                <button
+                  type="button"
+                  className={chapterView === "list" ? "primary" : ""}
+                  onClick={() => setChapterView("list")}
+                >
+                  列表搜索
+                </button>
               </div>
+              {chapterView === "flowchart" ? (
+                <PlayerFlowchart
+                  project={project}
+                  save={save}
+                  onJump={(targetId) =>
+                    confirm(
+                      "跳转将改变当前剧情位置并保存自动进度。继续？",
+                      () => {
+                        invoke(() => store.jump(targetId));
+                        setPanel(null);
+                      },
+                    )
+                  }
+                />
+              ) : (
+                <>
+                  <input
+                    aria-label="搜索章节"
+                    placeholder="搜索已读章节"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                  <div className="chapter-grid">
+                    {project.nodes
+                      .filter(
+                        (n) =>
+                          n.playable !== false &&
+                          save.visitedNodes.includes(n.id) &&
+                          n.title.includes(search),
+                      )
+                      .map((n) => (
+                        <button
+                          key={n.id}
+                          onClick={() =>
+                            confirm(
+                              "跳转将改变当前剧情位置并保存自动进度。继续？",
+                              () => {
+                                invoke(() => store.jump(n.id));
+                                setPanel(null);
+                              },
+                            )
+                          }
+                        >
+                          {n.title}
+                        </button>
+                      ))}
+                  </div>
+                </>
+              )}
             </>
           ) : panel === "notes" ? (
             <>
@@ -1070,6 +1147,63 @@ export function GameSession({
                   }
                 />
               </label>
+              {(project.syntheses?.length ?? 0) > 0 && (
+                <section className="clue-synthesis-box">
+                  <h3>线索合成</h3>
+                  <p className="clue-synthesis-hint">
+                    选择 2 条已解锁线索进行推论合成（已选 {synthPick.length}/2）：
+                  </p>
+                  <div className="clue-synthesis-grid">
+                    {project.materials
+                      .filter((m) => save.unlockedMaterials.includes(m.id))
+                      .map((m) => {
+                        const selected = synthPick.includes(m.id);
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            className={`clue-pick-btn ${selected ? "is-selected" : ""}`}
+                            onClick={() => {
+                              setSynthFeedback("");
+                              setSynthPick((prev) =>
+                                prev.includes(m.id)
+                                  ? prev.filter((x) => x !== m.id)
+                                  : prev.length >= 2
+                                    ? [prev[1], m.id]
+                                    : [...prev, m.id],
+                              );
+                            }}
+                          >
+                            {m.title}
+                          </button>
+                        );
+                      })}
+                  </div>
+                  <div className="clue-synthesis-actions">
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={synthPick.length !== 2}
+                      onClick={() => {
+                        if (synthPick.length !== 2) return;
+                        const res = store.synthesizeClues(
+                          synthPick[0],
+                          synthPick[1],
+                        );
+                        setSynthFeedback(res.message);
+                        if (res.ok) setSynthPick([]);
+                      }}
+                    >
+                      合成推论
+                    </button>
+                    {synthFeedback && (
+                      <span className="clue-synthesis-msg" role="status">
+                        {synthFeedback}
+                      </span>
+                    )}
+                  </div>
+                </section>
+              )}
               <h3>剧情笔记</h3>
               {save.notes.map((n, i) => (
                 <p key={i}>{n}</p>
@@ -1447,6 +1581,12 @@ export function GameSession({
         )}
         {!save.sequence && (
           <>
+            <ParallaxStage
+              layers={node?.parallax}
+              resolveSrc={(s) =>
+                deploymentResource(s, import.meta.env.BASE_URL) || s
+              }
+            />
             <EngineViewport
               choiceHints={
                 project.ui?.enabled?.choiceHints === true &&
@@ -1469,6 +1609,34 @@ export function GameSession({
                 invoke(() => store.setVariable(key, text))
               }
             />
+            {started &&
+              !store.runtime.pendingMinigame &&
+              !activeMenuMinigame &&
+              !node?.presentation &&
+              node && (
+                <HotspotLayer
+                  nodeId={node.id}
+                  hotspots={node.hotspots}
+                  save={save}
+                  onTrigger={(id) => invoke(() => store.triggerHotspot(id))}
+                />
+              )}
+            {choices.length > 0 && node?.choiceTimeLimit && choiceTimeLeft > 0 && (
+              <div className="qte-timer-bar" role="timer" aria-label="限时抉择倒计时">
+                <span>限时抉择 {choiceTimeLeft.toFixed(1)}s</span>
+                <div className="qte-timer-track">
+                  <div
+                    className="qte-timer-fill"
+                    style={{
+                      width: `${Math.max(
+                        0,
+                        Math.min(100, (choiceTimeLeft / node.choiceTimeLimit) * 100),
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
             <footer className="stage-footer">
               <button
                 title="上一句"

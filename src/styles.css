@@ -2505,3 +2505,219 @@ button {
   color: #94a3b8;
   font-size: 13px;
 }
+
+/* Parallax Stage & Scene Hotspots */
+.avg-shell {
+  position: relative;
+}
+
+.parallax-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.parallax-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 80ms ease-out;
+  will-change: transform;
+}
+
+.hotspot-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.hotspot-btn {
+  position: absolute;
+  pointer-events: auto;
+  border: 2px dashed rgba(56, 189, 248, 0.78);
+  border-radius: 10px;
+  background: rgba(14, 116, 144, 0.16);
+  color: #f0f9ff;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 6px;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.hotspot-btn:hover {
+  background: rgba(14, 116, 144, 0.34);
+  border-color: #38bdf8;
+}
+
+.hotspot-label {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(2, 13, 24, 0.86);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Timed QTE Choice Bar */
+.qte-timer-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  margin: 6px 0;
+  border-radius: 8px;
+  background: rgba(127, 29, 29, 0.85);
+  color: #ffe4e6;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.qte-timer-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+
+.qte-timer-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #fb7185, #f43f5e);
+  transition: width 100ms linear;
+}
+
+/* Clue Synthesis */
+.clue-synthesis-box {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.clue-synthesis-hint {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.clue-synthesis-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.clue-pick-btn {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.clue-pick-btn.is-selected {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.22);
+}
+
+.clue-synthesis-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.clue-synthesis-msg {
+  font-size: 12px;
+  color: #7dd3fc;
+}
+
+/* Player Flowchart */
+.chapter-view-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.player-flowchart-summary {
+  font-size: 13px;
+  margin: 0 0 10px;
+  opacity: 0.85;
+}
+
+.player-flowchart-chapter {
+  margin-bottom: 14px;
+}
+
+.player-flowchart-chapter h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.player-flowchart-nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.player-flow-node {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.6);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.player-flow-node.is-locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.player-flow-node.is-current {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4);
+}
+
+.player-flow-node.is-ending.is-visited {
+  border-color: #f59e0b;
+}
+
+.player-flow-node-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.player-flow-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  font-size: 11px;
+}
+
+.player-flow-badge.is-end {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d;
+}
+
+.player-flow-edges {
+  font-size: 11px;
+  opacity: 0.75;
+}

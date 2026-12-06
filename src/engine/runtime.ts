@@ -387,6 +387,86 @@ export class StoryRuntime {
     }
     return this.syncPosition();
   }
+  triggerHotspot(hotspotId: string) {
+    const hotspot = this.node.hotspots?.find((h) => h.id === hotspotId);
+    if (!hotspot) return this.syncPosition();
+    const usedKey = `__hotspot_${this.node.id}_${hotspot.id}`;
+    if (hotspot.once && this.save.variables[usedKey]) {
+      return this.syncPosition();
+    }
+    if (
+      hotspot.condition &&
+      !evaluateCondition(hotspot.condition, this.save.variables)
+    ) {
+      return this.syncPosition();
+    }
+    if (hotspot.once) {
+      this.save.variables[usedKey] = true;
+    }
+    if (hotspot.effects?.length) {
+      this.save = applyEffects(this.save, hotspot.effects);
+    }
+    this.unlock();
+    if (hotspot.target) {
+      this.checkpoint({
+        speaker: "调查",
+        text: hotspot.label,
+      });
+      this.move(hotspot.target);
+    }
+    return this.syncPosition();
+  }
+  synthesizeClues(
+    materialA: string,
+    materialB: string,
+  ): { ok: boolean; message: string; resultMaterialId?: string } {
+    const unlocked = new Set(this.save.unlockedMaterials);
+    if (!unlocked.has(materialA) || !unlocked.has(materialB)) {
+      return { ok: false, message: "所选线索尚未全部解锁。" };
+    }
+    const pair = [materialA, materialB].sort();
+    const syn = (this.project.syntheses ?? []).find((s) => {
+      const targetPair = [...s.ingredients].sort();
+      return targetPair[0] === pair[0] && targetPair[1] === pair[1];
+    });
+    if (!syn) {
+      return { ok: false, message: "这两条线索无法合成新的推论。" };
+    }
+    if (unlocked.has(syn.resultMaterialId)) {
+      return { ok: false, message: "该合成推论已解锁。" };
+    }
+    if (syn.effects?.length) {
+      this.save = applyEffects(this.save, syn.effects);
+    }
+    if (!this.save.unlockedMaterials.includes(syn.resultMaterialId)) {
+      this.save.unlockedMaterials = [
+        ...this.save.unlockedMaterials,
+        syn.resultMaterialId,
+      ];
+    }
+    this.unlock();
+    this.syncPosition();
+    return {
+      ok: true,
+      message: `合成成功：${syn.title}`,
+      resultMaterialId: syn.resultMaterialId,
+    };
+  }
+  timeoutChoice() {
+    if (this.node.timeoutTarget) {
+      this.checkpoint({
+        speaker: "限时抉择",
+        text: "超时未作答",
+      });
+      this.move(this.node.timeoutTarget);
+      return this.syncPosition();
+    }
+    const first = this.choices[0];
+    if (first) {
+      return this.choose(first.id);
+    }
+    return this.syncPosition();
+  }
   private move(id: string, same = false) {
     this.pendingFeedback = null;
     this.pendingMinigame = null;

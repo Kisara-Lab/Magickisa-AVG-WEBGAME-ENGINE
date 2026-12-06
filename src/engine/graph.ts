@@ -165,6 +165,32 @@ export function analyzeGraph(project: StoryProject) {
           ]
         : []),
     ]),
+    ...(n.timeoutTarget
+      ? [
+          {
+            key: JSON.stringify([n.id, "route", "choice:timeout"]),
+            from: n.id,
+            to: n.timeoutTarget,
+            kind: "route" as const,
+            id: "choice:timeout",
+            label: "选项超时",
+            conditional: true,
+            crossChapter: n.chapter !== byId.get(n.timeoutTarget)?.chapter,
+          },
+        ]
+      : []),
+    ...(n.hotspots ?? [])
+      .filter((h): h is typeof h & { target: string } => Boolean(h.target))
+      .map((h) => ({
+        key: JSON.stringify([n.id, "route", `hotspot:${h.id}`]),
+        from: n.id,
+        to: h.target,
+        kind: "route" as const,
+        id: `hotspot:${h.id}`,
+        label: `热点:${h.label}`,
+        conditional: true,
+        crossChapter: n.chapter !== byId.get(h.target)?.chapter,
+      })),
     ...(n.choices ?? []).map((c) => ({
       key: JSON.stringify([n.id, "choice", c.id]),
       from: n.id,

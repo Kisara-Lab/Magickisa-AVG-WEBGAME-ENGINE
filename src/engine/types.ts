@@ -138,6 +138,31 @@ export interface EvaluationProfile {
   maxScore?: number;
   tiers: EvaluationTier[];
 }
+export interface ParallaxLayer {
+  id: string;
+  src: string;
+  depth: number;
+  opacity?: number;
+}
+export interface SceneHotspot {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  condition?: Condition;
+  once?: boolean;
+  effects?: Effect[];
+  target?: string;
+}
+export interface ClueSynthesis {
+  id: string;
+  title: string;
+  ingredients: [string, string];
+  resultMaterialId: string;
+  effects?: Effect[];
+}
 export interface StoryNode {
   id: string;
   title: string;
@@ -151,6 +176,8 @@ export interface StoryNode {
   evaluationId?: string;
   minigame?: MinigameTrigger;
   choices?: StoryChoice[];
+  choiceTimeLimit?: number;
+  timeoutTarget?: string;
   onEnter?: Effect[];
   onComplete?: Effect[];
   condition?: Condition;
@@ -160,6 +187,8 @@ export interface StoryNode {
   sequenceId?: string;
   ending?: string;
   background?: string;
+  parallax?: ParallaxLayer[];
+  hotspots?: SceneHotspot[];
   readingMode?: "adv" | "nvl";
   enterSequence?: string;
   exitSequence?: string;
@@ -258,6 +287,7 @@ export interface StoryProject {
   startNodeId: string;
   nodes: StoryNode[];
   materials: MaterialEntry[];
+  syntheses?: ClueSynthesis[];
   characters: Character[];
   backdrops: { id: string; src: string }[];
   audio: { id: string; src: string; group?: string; volume?: number }[];
