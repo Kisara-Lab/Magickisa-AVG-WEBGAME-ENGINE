@@ -65,6 +65,27 @@ export interface MinigameDefinition {
   onLose?: Effect[];
   onComplete?: Effect[];
 }
+export interface HeruErrorConfig {
+  keyword: string;
+  timeLimit?: number;
+  evidenceId?: string;
+  breakTarget?: string;
+  onBreak?: Effect[];
+  wrongTarget?: string;
+  onWrong?: Effect[];
+  timeoutTarget?: string;
+  onTimeout?: Effect[];
+}
+export interface HeruLineConfig {
+  enabled?: boolean;
+  rationality?: number;
+  noise?: number;
+  entropy?: number;
+  targetFreq?: number;
+  tolerance?: number;
+  subtext?: string;
+  error?: HeruErrorConfig;
+}
 export interface StoryLine {
   id: string;
   text: string;
@@ -79,6 +100,7 @@ export interface StoryLine {
   condition?: Condition;
   input?: { key: string; label: string; maxLength: number };
   minigame?: MinigameTrigger;
+  heru?: HeruLineConfig;
 }
 export interface ChoiceFeedback {
   correct?: boolean;
@@ -141,6 +163,7 @@ export interface StoryNode {
   readingMode?: "adv" | "nvl";
   enterSequence?: string;
   exitSequence?: string;
+  heruMode?: boolean;
 }
 export interface MaterialEntry {
   id: string;

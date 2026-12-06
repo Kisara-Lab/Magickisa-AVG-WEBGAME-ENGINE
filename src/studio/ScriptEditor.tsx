@@ -985,6 +985,213 @@ export function ScriptEditor({
                   )}
                 </Fold>
               }
+              <Fold title="HERU 心理探测">
+                <Check
+                  label="本句启用 HERU 探测"
+                  value={Boolean(line.heru?.enabled || line.heru?.subtext || line.heru?.error)}
+                  onChange={(enabled) => {
+                    const next = { ...line };
+                    if (enabled) {
+                      next.heru = {
+                        enabled: true,
+                        rationality: line.heru?.rationality ?? 65,
+                        noise: line.heru?.noise ?? 25,
+                        entropy: line.heru?.entropy ?? 30,
+                        targetFreq: line.heru?.targetFreq ?? 68,
+                        tolerance: line.heru?.tolerance ?? 4,
+                        ...line.heru,
+                      };
+                    } else {
+                      delete next.heru;
+                    }
+                    changeLine(next);
+                  }}
+                />
+                {line.heru && (
+                  <div className="st-fields">
+                    <Field
+                      label="理性值 (0-100)"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={line.heru.rationality ?? 65}
+                      onChange={(v) =>
+                        changeLine({
+                          ...line,
+                          heru: { ...line.heru, rationality: Number(v) },
+                        })
+                      }
+                    />
+                    <Field
+                      label="噪点 / 伪装度 (0-100)"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={line.heru.noise ?? 25}
+                      onChange={(v) =>
+                        changeLine({
+                          ...line,
+                          heru: { ...line.heru, noise: Number(v) },
+                        })
+                      }
+                    />
+                    <Field
+                      label="熵值 / 异常情绪 (0-100)"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={line.heru.entropy ?? 30}
+                      onChange={(v) =>
+                        changeLine({
+                          ...line,
+                          heru: { ...line.heru, entropy: Number(v) },
+                        })
+                      }
+                    />
+                    <Field
+                      label="调频目标频率 (0-100 MHz)"
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.5}
+                      value={line.heru.targetFreq ?? 68}
+                      onChange={(v) =>
+                        changeLine({
+                          ...line,
+                          heru: { ...line.heru, targetFreq: Number(v) },
+                        })
+                      }
+                    />
+                    <Field
+                      label="调频容差"
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={line.heru.tolerance ?? 4}
+                      onChange={(v) =>
+                        changeLine({
+                          ...line,
+                          heru: { ...line.heru, tolerance: Number(v) || 4 },
+                        })
+                      }
+                    />
+                    <Field
+                      label="真实潜台词 / 底层报错（调频后解码）"
+                      value={line.heru.subtext ?? ""}
+                      onChange={(subtext) => {
+                        const heru = { ...line.heru };
+                        if (subtext) heru.subtext = subtext;
+                        else delete heru.subtext;
+                        changeLine({ ...line, heru });
+                      }}
+                    />
+                    <Field
+                      label="异常截断 ERROR 关键词（留空则不触发截断）"
+                      value={line.heru.error?.keyword ?? ""}
+                      onChange={(keyword) => {
+                        const heru = { ...line.heru };
+                        if (keyword.trim()) {
+                          heru.error = {
+                            ...heru.error,
+                            keyword: keyword.trim(),
+                          };
+                        } else {
+                          delete heru.error;
+                        }
+                        changeLine({ ...line, heru });
+                      }}
+                    />
+                    {line.heru.error && (
+                      <>
+                        <Field
+                          label="截断倒计时（秒）"
+                          type="number"
+                          min={1}
+                          step={0.5}
+                          value={line.heru.error.timeLimit ?? 6}
+                          onChange={(v) =>
+                            changeLine({
+                              ...line,
+                              heru: {
+                                ...line.heru,
+                                error: {
+                                  ...line.heru!.error!,
+                                  timeLimit: Number(v) || 6,
+                                },
+                              },
+                            })
+                          }
+                        />
+                        <Field
+                          label="举证所需线索（留空则点击直接击破）"
+                          value={line.heru.error.evidenceId ?? ""}
+                          options={[
+                            { value: "", label: "无需线索（点击即击破）" },
+                            ...project.materials.map((m) => ({
+                              value: m.id,
+                              label: `${m.title} (${m.id})`,
+                            })),
+                          ]}
+                          onChange={(evidenceId) => {
+                            const err = { ...line.heru!.error! };
+                            if (evidenceId) err.evidenceId = evidenceId;
+                            else delete err.evidenceId;
+                            changeLine({
+                              ...line,
+                              heru: { ...line.heru, error: err },
+                            });
+                          }}
+                        />
+                        <TargetPicker
+                          nodes={project.nodes}
+                          label="击破后跳转场景（可选）"
+                          allowEmpty
+                          value={line.heru.error.breakTarget ?? ""}
+                          onChange={(breakTarget) => {
+                            const err = { ...line.heru!.error! };
+                            if (breakTarget) err.breakTarget = breakTarget;
+                            else delete err.breakTarget;
+                            changeLine({
+                              ...line,
+                              heru: { ...line.heru, error: err },
+                            });
+                          }}
+                        />
+                        <TargetPicker
+                          nodes={project.nodes}
+                          label="举证错误跳转场景（可选）"
+                          allowEmpty
+                          value={line.heru.error.wrongTarget ?? ""}
+                          onChange={(wrongTarget) => {
+                            const err = { ...line.heru!.error! };
+                            if (wrongTarget) err.wrongTarget = wrongTarget;
+                            else delete err.wrongTarget;
+                            changeLine({
+                              ...line,
+                              heru: { ...line.heru, error: err },
+                            });
+                          }}
+                        />
+                        <TargetPicker
+                          nodes={project.nodes}
+                          label="截断超时跳转场景（可选）"
+                          allowEmpty
+                          value={line.heru.error.timeoutTarget ?? ""}
+                          onChange={(timeoutTarget) => {
+                            const err = { ...line.heru!.error! };
+                            if (timeoutTarget) err.timeoutTarget = timeoutTarget;
+                            else delete err.timeoutTarget;
+                            changeLine({
+                              ...line,
+                              heru: { ...line.heru, error: err },
+                            });
+                          }}
+                        />
+                      </>
+                    )}
+                  </div>
+                )}
+              </Fold>
             </Fold>
             <button className="primary" onClick={onPreview}>
               从本句预览
@@ -1216,6 +1423,16 @@ export function ScriptEditor({
               const n = { ...node };
               if (minigameId) n.minigame = { ...n.minigame, minigameId };
               else delete n.minigame;
+              onChange(n);
+            }}
+          />
+          <Check
+            label="开启 HERU 审讯视界"
+            value={Boolean(node.heruMode)}
+            onChange={(heruMode) => {
+              const n = { ...node };
+              if (heruMode) n.heruMode = true;
+              else delete n.heruMode;
               onChange(n);
             }}
           />
