@@ -1436,7 +1436,257 @@ export function ScriptEditor({
               onChange(n);
             }}
           />
+          <Field
+            label="限时 QTE 选项倒计时（秒，留空不限时）"
+            type="number"
+            allowEmpty
+            min={1}
+            step={0.5}
+            value={node.choiceTimeLimit ?? ""}
+            onChange={(v) => {
+              const n = { ...node };
+              const num = Number(v);
+              if (v !== "" && num > 0) n.choiceTimeLimit = num;
+              else delete n.choiceTimeLimit;
+              onChange(n);
+            }}
+          />
+          {node.choiceTimeLimit && (
+            <TargetPicker
+              nodes={project.nodes}
+              label="选项超时跳转（留空则自动选第一项）"
+              allowEmpty
+              value={node.timeoutTarget ?? ""}
+              onChange={(timeoutTarget) => {
+                const n = { ...node };
+                if (timeoutTarget) n.timeoutTarget = timeoutTarget;
+                else delete n.timeoutTarget;
+                onChange(n);
+              }}
+            />
+          )}
         </div>
+        <Fold title="视差背景与交互热点">
+          <div className="st-rule">
+            <div className="st-inline">
+              <strong>多图层视差背景（{node.parallax?.length ?? 0} 层）</strong>
+              <button
+                type="button"
+                onClick={() =>
+                  onChange({
+                    ...node,
+                    parallax: [
+                      ...(node.parallax ?? []),
+                      {
+                        id: uniqueId(
+                          "layer",
+                          (node.parallax ?? []).map((p) => p.id),
+                        ),
+                        src: "",
+                        depth: 0.3,
+                        opacity: 1,
+                      },
+                    ],
+                  })
+                }
+              >
+                + 添加视差图层
+              </button>
+            </div>
+            {(node.parallax ?? []).map((layer, idx) => (
+              <div key={layer.id} className="st-fields">
+                <Field
+                  label="图层图片路径"
+                  value={layer.src}
+                  onChange={(src) =>
+                    onChange({
+                      ...node,
+                      parallax: (node.parallax ?? []).map((p, i) =>
+                        i === idx ? { ...p, src } : p,
+                      ),
+                    })
+                  }
+                />
+                <PickAsset
+                  kind="image"
+                  label="选择图层图片"
+                  onPick={(src) =>
+                    onChange({
+                      ...node,
+                      parallax: (node.parallax ?? []).map((p, i) =>
+                        i === idx ? { ...p, src } : p,
+                      ),
+                    })
+                  }
+                />
+                <Field
+                  label="视差深度 (0-2)"
+                  type="number"
+                  min={0}
+                  max={2}
+                  step={0.1}
+                  value={layer.depth}
+                  onChange={(v) =>
+                    onChange({
+                      ...node,
+                      parallax: (node.parallax ?? []).map((p, i) =>
+                        i === idx ? { ...p, depth: Number(v) || 0 } : p,
+                      ),
+                    })
+                  }
+                />
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() =>
+                    onChange({
+                      ...node,
+                      parallax: (node.parallax ?? []).filter((_, i) => i !== idx),
+                    })
+                  }
+                >
+                  删除图层
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="st-rule">
+            <div className="st-inline">
+              <strong>场景交互热点（{node.hotspots?.length ?? 0} 个）</strong>
+              <button
+                type="button"
+                onClick={() =>
+                  onChange({
+                    ...node,
+                    hotspots: [
+                      ...(node.hotspots ?? []),
+                      {
+                        id: uniqueId(
+                          "spot",
+                          (node.hotspots ?? []).map((h) => h.id),
+                        ),
+                        label: "调查线索",
+                        x: 40,
+                        y: 40,
+                        width: 18,
+                        height: 18,
+                        once: true,
+                      },
+                    ],
+                  })
+                }
+              >
+                + 添加交互热点
+              </button>
+            </div>
+            {(node.hotspots ?? []).map((spot, idx) => (
+              <div key={spot.id} className="st-fields">
+                <Field
+                  label="热点名称"
+                  value={spot.label}
+                  onChange={(label) =>
+                    onChange({
+                      ...node,
+                      hotspots: (node.hotspots ?? []).map((h, i) =>
+                        i === idx ? { ...h, label } : h,
+                      ),
+                    })
+                  }
+                />
+                <Field
+                  label="X %"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={spot.x}
+                  onChange={(v) =>
+                    onChange({
+                      ...node,
+                      hotspots: (node.hotspots ?? []).map((h, i) =>
+                        i === idx ? { ...h, x: Number(v) || 0 } : h,
+                      ),
+                    })
+                  }
+                />
+                <Field
+                  label="Y %"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={spot.y}
+                  onChange={(v) =>
+                    onChange({
+                      ...node,
+                      hotspots: (node.hotspots ?? []).map((h, i) =>
+                        i === idx ? { ...h, y: Number(v) || 0 } : h,
+                      ),
+                    })
+                  }
+                />
+                <Field
+                  label="宽 %"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={spot.width}
+                  onChange={(v) =>
+                    onChange({
+                      ...node,
+                      hotspots: (node.hotspots ?? []).map((h, i) =>
+                        i === idx ? { ...h, width: Number(v) || 10 } : h,
+                      ),
+                    })
+                  }
+                />
+                <Field
+                  label="高 %"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={spot.height}
+                  onChange={(v) =>
+                    onChange({
+                      ...node,
+                      hotspots: (node.hotspots ?? []).map((h, i) =>
+                        i === idx ? { ...h, height: Number(v) || 10 } : h,
+                      ),
+                    })
+                  }
+                />
+                <TargetPicker
+                  nodes={project.nodes}
+                  label="点击跳转目标（可选）"
+                  allowEmpty
+                  value={spot.target ?? ""}
+                  onChange={(target) =>
+                    onChange({
+                      ...node,
+                      hotspots: (node.hotspots ?? []).map((h, i) => {
+                        if (i !== idx) return h;
+                        const next = { ...h };
+                        if (target) next.target = target;
+                        else delete next.target;
+                        return next;
+                      }),
+                    })
+                  }
+                />
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() =>
+                    onChange({
+                      ...node,
+                      hotspots: (node.hotspots ?? []).filter((_, i) => i !== idx),
+                    })
+                  }
+                >
+                  删除热点
+                </button>
+              </div>
+            ))}
+          </div>
+        </Fold>
         {node.minigame && (
           <div className="st-fields">
             <TargetPicker

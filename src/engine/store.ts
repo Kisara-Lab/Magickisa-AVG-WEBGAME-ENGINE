@@ -182,6 +182,19 @@ export class EngineStore {
     this.runtime.resolveHeruAction(action, errorConfig);
     return this.commit(true);
   }
+  triggerHotspot(hotspotId: string) {
+    this.runtime.triggerHotspot(hotspotId);
+    return this.commit(true);
+  }
+  synthesizeClues(materialA: string, materialB: string) {
+    const res = this.runtime.synthesizeClues(materialA, materialB);
+    this.commit(res.ok);
+    return res;
+  }
+  timeoutChoice() {
+    this.runtime.timeoutChoice();
+    return this.commit(true);
+  }
   jump(id: string, line = 0) {
     this.runtime.jump(id, line);
     return this.commit(true, { kind: "jump" });

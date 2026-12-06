@@ -192,6 +192,37 @@ const evaluationProfileSchema = z
     tiers: z.array(evaluationTierSchema),
   })
   .strict();
+const parallaxLayerSchema = z
+  .object({
+    id,
+    src: z.string().min(1),
+    depth: z.number().finite().min(0).max(2),
+    opacity: z.number().finite().min(0).max(1).optional(),
+  })
+  .strict();
+const sceneHotspotSchema = z
+  .object({
+    id,
+    label: z.string().min(1),
+    x: z.number().finite().min(0).max(100),
+    y: z.number().finite().min(0).max(100),
+    width: z.number().finite().positive().max(100),
+    height: z.number().finite().positive().max(100),
+    condition: conditionSchema.optional(),
+    once: z.boolean().optional(),
+    effects: z.array(effectSchema).optional(),
+    target: id.optional(),
+  })
+  .strict();
+const clueSynthesisSchema = z
+  .object({
+    id,
+    title: z.string().min(1),
+    ingredients: z.tuple([id, id]),
+    resultMaterialId: id,
+    effects: z.array(effectSchema).optional(),
+  })
+  .strict();
 const node = z
   .object({
     id,
@@ -206,6 +237,8 @@ const node = z
     evaluationId: id.optional(),
     minigame: minigameTriggerSchema.optional(),
     choices: z.array(choice).optional(),
+    choiceTimeLimit: z.number().finite().positive().optional(),
+    timeoutTarget: id.optional(),
     onEnter: z.array(effectSchema).optional(),
     onComplete: z.array(effectSchema).optional(),
     condition: conditionSchema.optional(),
@@ -215,6 +248,8 @@ const node = z
     sequenceId: z.string().optional(),
     ending: z.string().optional(),
     background: z.string().optional(),
+    parallax: z.array(parallaxLayerSchema).optional(),
+    hotspots: z.array(sceneHotspotSchema).optional(),
     readingMode: z.enum(["adv", "nvl"]).optional(),
     enterSequence: id.optional(),
     exitSequence: id.optional(),
@@ -293,6 +328,7 @@ export const projectSchema = z
         })
         .strict(),
     ),
+    syntheses: z.array(clueSynthesisSchema).optional(),
     characters: z.array(
       z
         .object({
@@ -547,8 +583,32 @@ export function validateProject(input: unknown): ValidationIssue[] {
     ref(trigger.winTarget, `${path}.winTarget`);
     ref(trigger.loseTarget, `${path}.loseTarget`);
   };
+  const materialIds = new Set(p.materials.map((m) => m.id));
+  for (const [i, syn] of (p.syntheses ?? []).entries()) {
+    for (const [j, ing] of syn.ingredients.entries()) {
+      if (!materialIds.has(ing)) {
+        issues.push({
+          path: `syntheses.${i}.ingredients.${j}`,
+          message: `合成原料线索不存在：${ing}`,
+        });
+      }
+    }
+    if (!materialIds.has(syn.resultMaterialId)) {
+      issues.push({
+        path: `syntheses.${i}.resultMaterialId`,
+        message: `合成产出线索不存在：${syn.resultMaterialId}`,
+      });
+    }
+    effects(syn.effects, `syntheses.${i}.effects`);
+  }
   for (const n of p.nodes) {
     ref(n.next, `nodes.${n.id}.next`);
+    ref(n.timeoutTarget, `nodes.${n.id}.timeoutTarget`);
+    for (const [hIdx, h] of (n.hotspots ?? []).entries()) {
+      ref(h.target, `nodes.${n.id}.hotspots.${hIdx}.target`);
+      condition(h.condition, `nodes.${n.id}.hotspots.${hIdx}.condition`);
+      effects(h.effects, `nodes.${n.id}.hotspots.${hIdx}.effects`);
+    }
     checkTrigger(n.minigame, `nodes.${n.id}.minigame`);
     if (n.evaluationId && !evaluationIds.has(n.evaluationId))
       issues.push({
