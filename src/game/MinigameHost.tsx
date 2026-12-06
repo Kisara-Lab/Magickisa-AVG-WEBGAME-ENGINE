@@ -13,6 +13,7 @@ import {
 } from "../engine/minigame";
 import { validPublicLink } from "../engine/links";
 import "../engine/minigames/SpaceShooterMinigame";
+import "../engine/minigames/RpsDuelMinigame";
 
 export function MinigameHost({
   definition,

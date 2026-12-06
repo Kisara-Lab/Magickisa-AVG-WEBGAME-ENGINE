@@ -49,6 +49,37 @@ export function MinigameEditor({
             type="button"
             onClick={() => {
               const id = uniqueId(
+                "rps",
+                minigames.map((m) => m.id),
+              );
+              update([
+                ...minigames,
+                {
+                  id,
+                  title: "心理猜拳对决",
+                  description: "支持经典/限定卡牌猜拳、加倍下注与读心提示。",
+                  mode: "registered",
+                  componentId: "rps-duel",
+                  scoreVariable: "minigameScore",
+                  outcomeVariable: "minigameOutcome",
+                  config: {
+                    mode: "restricted",
+                    opponentName: "神秘赌徒",
+                    playerHp: 3,
+                    opponentHp: 3,
+                    aiStyle: "counter",
+                    allowDoubleDown: true,
+                  },
+                },
+              ]);
+            }}
+          >
+            添加猜拳对决范例
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const id = uniqueId(
                 "minigame",
                 minigames.map((m) => m.id),
               );
@@ -139,6 +170,91 @@ export function MinigameEditor({
                 onChange={(outcomeVariable) => patch({ ...m, outcomeVariable })}
               />
             </div>
+            {m.mode === "registered" && m.componentId === "rps-duel" && (
+              <div className="st-rule">
+                <strong>猜拳对决参数</strong>
+                <div className="st-fields">
+                  <Field
+                    label="对决模式"
+                    value={String(m.config?.mode ?? "classic")}
+                    options={[
+                      { value: "classic", label: "经典无限猜拳" },
+                      { value: "restricted", label: "限定卡牌猜拳" },
+                    ]}
+                    onChange={(mode) =>
+                      patch({
+                        ...m,
+                        config: { ...m.config, mode },
+                      })
+                    }
+                  />
+                  <Field
+                    label="对手名称"
+                    value={String(m.config?.opponentName ?? "对手")}
+                    onChange={(opponentName) =>
+                      patch({
+                        ...m,
+                        config: { ...m.config, opponentName },
+                      })
+                    }
+                  />
+                  <Field
+                    label="AI 性格"
+                    value={String(m.config?.aiStyle ?? "random")}
+                    options={[
+                      { value: "random", label: "随机出拳" },
+                      { value: "biased", label: "偏好某拳" },
+                      { value: "counter", label: "反制上一手" },
+                      { value: "pattern", label: "固定套路循环" },
+                    ]}
+                    onChange={(aiStyle) =>
+                      patch({
+                        ...m,
+                        config: { ...m.config, aiStyle },
+                      })
+                    }
+                  />
+                  <Field
+                    label="玩家星数/HP"
+                    type="number"
+                    value={Number(m.config?.playerHp ?? 3)}
+                    onChange={(v) =>
+                      patch({
+                        ...m,
+                        config: {
+                          ...m.config,
+                          playerHp: Math.max(1, Number(v) || 3),
+                        },
+                      })
+                    }
+                  />
+                  <Field
+                    label="对手星数/HP"
+                    type="number"
+                    value={Number(m.config?.opponentHp ?? 3)}
+                    onChange={(v) =>
+                      patch({
+                        ...m,
+                        config: {
+                          ...m.config,
+                          opponentHp: Math.max(1, Number(v) || 3),
+                        },
+                      })
+                    }
+                  />
+                  <Field
+                    label="读心提示变量名（可选）"
+                    value={String(m.config?.hintVariable ?? "")}
+                    onChange={(hintVariable) =>
+                      patch({
+                        ...m,
+                        config: { ...m.config, hintVariable },
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            )}
             <ConditionEditor
               materials={project.materials}
               label="菜单解锁条件"
