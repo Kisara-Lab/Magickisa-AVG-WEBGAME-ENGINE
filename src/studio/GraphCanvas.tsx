@@ -672,7 +672,7 @@ function GraphWorkspace({
               }
               defaultViewport={prefs.viewport}
               deleteKeyCode={null}
-              onlyRenderVisibleElements
+              onlyRenderVisibleElements={project.nodes.length > 100}
               nodesDraggable={authoring.ready}
               fitView={!prefs.viewport && project.nodes.length <= 300}
               minZoom={0.08}

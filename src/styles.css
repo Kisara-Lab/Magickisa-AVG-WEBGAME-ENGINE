@@ -2047,3 +2047,105 @@ button {
   font-size: 13px;
   opacity: 0.8;
 }
+.minigame-rps {
+  width: min(560px, 100%);
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 12px;
+  background: rgba(18, 22, 32, 0.92);
+  border: 1px solid rgba(213, 170, 87, 0.45);
+}
+.rps-hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(213, 170, 87, 0.25);
+}
+.rps-hud > div {
+  display: grid;
+  gap: 4px;
+}
+.rps-center-meta {
+  text-align: center;
+  font-size: 13px;
+}
+.rps-stars {
+  color: #f3c86e;
+  letter-spacing: 0.12em;
+}
+.rps-tell {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  display: grid;
+  gap: 6px;
+}
+.rps-tell p {
+  margin: 0;
+}
+.rps-hint {
+  color: #7ee2a8;
+  font-size: 13px;
+}
+.rps-last-round {
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.rps-last-round.win {
+  border-left: 3px solid #7ee2a8;
+}
+.rps-last-round.lose {
+  border-left: 3px solid #ff9c9c;
+}
+.rps-double-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.rps-hands {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.rps-hand-btn {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(213, 170, 87, 0.5);
+  background: rgba(213, 170, 87, 0.12);
+  color: inherit;
+  cursor: pointer;
+}
+.rps-hand-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.rps-emoji {
+  font-size: 28px;
+}
+.rps-result {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 8px;
+  background: rgba(213, 170, 87, 0.12);
+}
+.rps-finish-btn {
+  padding: 8px 20px;
+  border-radius: 8px;
+  border: 1px solid rgba(213, 170, 87, 0.75);
+  background: rgba(213, 170, 87, 0.25);
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
