@@ -119,6 +119,51 @@ export function analyzeGraph(project: StoryProject) {
             },
           ]
         : []),
+      ...(l.heru?.error?.breakTarget
+        ? [
+            {
+              key: JSON.stringify([n.id, "route", `heru:${l.id}:break`]),
+              from: n.id,
+              to: l.heru.error.breakTarget,
+              kind: "route" as const,
+              id: `heru:${l.id}:break`,
+              label: `HERU击破(${l.heru.error.keyword})`,
+              conditional: true,
+              crossChapter:
+                n.chapter !== byId.get(l.heru.error.breakTarget)?.chapter,
+            },
+          ]
+        : []),
+      ...(l.heru?.error?.wrongTarget
+        ? [
+            {
+              key: JSON.stringify([n.id, "route", `heru:${l.id}:wrong`]),
+              from: n.id,
+              to: l.heru.error.wrongTarget,
+              kind: "route" as const,
+              id: `heru:${l.id}:wrong`,
+              label: "HERU举证错误",
+              conditional: true,
+              crossChapter:
+                n.chapter !== byId.get(l.heru.error.wrongTarget)?.chapter,
+            },
+          ]
+        : []),
+      ...(l.heru?.error?.timeoutTarget
+        ? [
+            {
+              key: JSON.stringify([n.id, "route", `heru:${l.id}:timeout`]),
+              from: n.id,
+              to: l.heru.error.timeoutTarget,
+              kind: "route" as const,
+              id: `heru:${l.id}:timeout`,
+              label: "HERU截断超时",
+              conditional: true,
+              crossChapter:
+                n.chapter !== byId.get(l.heru.error.timeoutTarget)?.chapter,
+            },
+          ]
+        : []),
     ]),
     ...(n.choices ?? []).map((c) => ({
       key: JSON.stringify([n.id, "choice", c.id]),

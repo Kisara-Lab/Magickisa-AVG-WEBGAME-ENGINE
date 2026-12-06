@@ -101,6 +101,31 @@ const minigameDefinitionSchema = z
     onComplete: z.array(effectSchema).optional(),
   })
   .strict();
+const heruErrorSchema = z
+  .object({
+    keyword: z.string().min(1),
+    timeLimit: z.number().finite().positive().optional(),
+    evidenceId: id.optional(),
+    breakTarget: id.optional(),
+    onBreak: z.array(effectSchema).optional(),
+    wrongTarget: id.optional(),
+    onWrong: z.array(effectSchema).optional(),
+    timeoutTarget: id.optional(),
+    onTimeout: z.array(effectSchema).optional(),
+  })
+  .strict();
+const heruLineSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    rationality: z.number().finite().min(0).max(100).optional(),
+    noise: z.number().finite().min(0).max(100).optional(),
+    entropy: z.number().finite().min(0).max(100).optional(),
+    targetFreq: z.number().finite().min(0).max(100).optional(),
+    tolerance: z.number().finite().positive().optional(),
+    subtext: z.string().optional(),
+    error: heruErrorSchema.optional(),
+  })
+  .strict();
 const line = z
   .object({
     id,
@@ -118,6 +143,7 @@ const line = z
       .object({ key: id, label: id, maxLength: z.number().int().positive() })
       .optional(),
     minigame: minigameTriggerSchema.optional(),
+    heru: heruLineSchema.optional(),
   })
   .strict();
 const choiceFeedback = z
@@ -192,6 +218,7 @@ const node = z
     readingMode: z.enum(["adv", "nvl"]).optional(),
     enterSequence: id.optional(),
     exitSequence: id.optional(),
+    heruMode: z.boolean().optional(),
   })
   .strict();
 export const projectSchema = z
@@ -542,6 +569,24 @@ export function validateProject(input: unknown): ValidationIssue[] {
     }
     for (const l of n.lines) {
       checkTrigger(l.minigame, `nodes.${n.id}.lines.${l.id}.minigame`);
+      if (l.heru?.error) {
+        const hp = `nodes.${n.id}.lines.${l.id}.heru.error`;
+        ref(l.heru.error.breakTarget, `${hp}.breakTarget`);
+        ref(l.heru.error.wrongTarget, `${hp}.wrongTarget`);
+        ref(l.heru.error.timeoutTarget, `${hp}.timeoutTarget`);
+        effects(l.heru.error.onBreak, `${hp}.onBreak`);
+        effects(l.heru.error.onWrong, `${hp}.onWrong`);
+        effects(l.heru.error.onTimeout, `${hp}.onTimeout`);
+        if (
+          l.heru.error.evidenceId &&
+          !p.materials.some((m) => m.id === l.heru!.error!.evidenceId)
+        ) {
+          issues.push({
+            path: `${hp}.evidenceId`,
+            message: `HERU 举证线索不存在：${l.heru.error.evidenceId}`,
+          });
+        }
+      }
       if (
         l.input &&
         p.variables?.[l.input.key] &&

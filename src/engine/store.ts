@@ -175,6 +175,13 @@ export class EngineStore {
     this.runtime.completeMinigame(result, definitionOverride);
     return this.commit(true);
   }
+  resolveHeruAction(
+    action: Parameters<StoryRuntime["resolveHeruAction"]>[0],
+    errorConfig: Parameters<StoryRuntime["resolveHeruAction"]>[1],
+  ) {
+    this.runtime.resolveHeruAction(action, errorConfig);
+    return this.commit(true);
+  }
   jump(id: string, line = 0) {
     this.runtime.jump(id, line);
     return this.commit(true, { kind: "jump" });

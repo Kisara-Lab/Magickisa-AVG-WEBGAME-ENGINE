@@ -212,6 +212,9 @@ export async function investigationBrowser(browser, origin) {
     });
     // A visit can return to the precise edge inspector through navigation history.
     await page
+      .getByRole("button", { name: "hub → 调查书房 → room", exact: true })
+      .click();
+    await page
       .getByRole("button", { name: "查看目标", exact: true })
       .first()
       .click();

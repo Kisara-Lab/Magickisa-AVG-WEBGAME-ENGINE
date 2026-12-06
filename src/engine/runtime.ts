@@ -1,6 +1,7 @@
 import { describeError } from "./errors";
 import type {
   EngineSave,
+  HeruErrorConfig,
   MinigameDefinition,
   MinigameResult,
   MinigameTrigger,
@@ -345,6 +346,44 @@ export class StoryRuntime {
         this.skipHidden();
         this.scheduleMinigame();
       }
+    }
+    return this.syncPosition();
+  }
+  resolveHeruAction(
+    action: "break" | "wrong" | "timeout",
+    errorConfig: HeruErrorConfig,
+  ) {
+    const effects =
+      action === "break"
+        ? errorConfig.onBreak
+        : action === "wrong"
+          ? errorConfig.onWrong
+          : errorConfig.onTimeout;
+    if (effects?.length) {
+      this.save = applyEffects(this.save, effects);
+    }
+    this.unlock();
+    const target =
+      action === "break"
+        ? errorConfig.breakTarget
+        : action === "wrong"
+          ? errorConfig.wrongTarget
+          : errorConfig.timeoutTarget;
+    if (target) {
+      this.checkpoint({
+        speaker: "H.E.R.U.",
+        text: `${errorConfig.keyword} · ${action}`,
+      });
+      this.move(target);
+      return this.syncPosition();
+    }
+    if (action === "break" || action === "timeout") {
+      if (this.line && !this.save.readLineIds.includes(this.line.id)) {
+        this.save.readLineIds.push(this.line.id);
+      }
+      this.save.lineIndex++;
+      this.skipHidden();
+      this.scheduleMinigame();
     }
     return this.syncPosition();
   }

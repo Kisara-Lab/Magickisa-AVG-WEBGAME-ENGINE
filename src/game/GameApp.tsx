@@ -19,6 +19,7 @@ import {
 import { SaveRecovery } from "./SaveRecovery";
 import { PlayerDialog } from "./PlayerDialog";
 import { MinigameHost } from "./MinigameHost";
+import { HeruOverlay } from "./HeruOverlay";
 import type { MinigameDefinition } from "../engine/types";
 import {
   PlayerSlots,
@@ -1145,6 +1146,22 @@ export function GameSession({
           )}
         </PlayerDialog>
       )}
+      {started &&
+        !save.presentation &&
+        !save.sequence &&
+        !store.runtime.pendingMinigame &&
+        !activeMenuMinigame &&
+        !node?.presentation && (
+          <HeruOverlay
+            node={node}
+            line={line}
+            materials={project.materials}
+            unlockedMaterials={save.unlockedMaterials}
+            onAction={(action, errorConfig) =>
+              invoke(() => store.resolveHeruAction(action, errorConfig))
+            }
+          />
+        )}
       {(store.runtime.pendingMinigame || activeMenuMinigame) && (
         <MinigameHost
           definition={
