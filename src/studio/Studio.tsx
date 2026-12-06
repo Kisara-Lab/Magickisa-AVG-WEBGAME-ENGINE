@@ -33,7 +33,14 @@ import {
   sceneDeletionReferences,
 } from "./discovery";
 import { DiscoveryPanels } from "./DiscoveryPanels";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { CSSProperties } from "react";
 import brand from "./brand.svg";
 import wordmark from "./wordmark.svg";
@@ -241,7 +248,23 @@ export function Studio() {
     () => (project ? destinations(project, files) : []),
     [project, files],
   );
-  const references = useMemo(() => (project ? usages(project) : []), [project]);
+  const [autoPreview, setAutoPreview] = useState(true);
+  const [debouncedProject, setDebouncedProject] =
+    useState<AuthorProject | null>(null);
+  useEffect(() => {
+    if (!project) {
+      setDebouncedProject(null);
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedProject(project), 300);
+    return () => clearTimeout(timer);
+  }, [project]);
+  const deferredProject = useDeferredValue(debouncedProject);
+  const refProject = usageOpen ? project : deferredProject;
+  const references = useMemo(
+    () => (refProject ? usages(refProject) : []),
+    [refProject],
+  );
   useEffect(() => {
     setItems({});
     setHelpOpen(false);
@@ -893,6 +916,25 @@ export function Studio() {
   }
   previewAction.current = () =>
     void runPreview(section === "presentations" ? mode : "scene");
+  useEffect(() => {
+    if (!autoPreview || !previewVisible || !preview || !project || !node || rawDirty)
+      return;
+    const timer = setTimeout(() => {
+      setPlaying(false);
+      setRuntime(null);
+      setPreview({
+        sectionLevels,
+        project: copy(project),
+        profile,
+        nodeId: node.id,
+        line: lineIndex,
+        mode: section === "presentations" ? mode : "scene",
+        pageIndex: 0,
+        time,
+      });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [autoPreview, previewVisible, project, node, lineIndex, section, mode, time, rawDirty, profile, sectionLevels]);
   const lastLineRef = useRef<Record<string, string>>({});
   function select(id: string) {
     if (selected && node?.lines[lineIndex]?.id) {
@@ -2201,7 +2243,8 @@ export function Studio() {
             </div>
             <p className="st-preview-sync">
               {preview &&
-              JSON.stringify(preview.project) === JSON.stringify(project) &&
+              (preview.project === project ||
+                jsonEqual(preview.project, project)) &&
               preview.nodeId === node?.id &&
               preview.line === lineIndex &&
               !rawDirty
@@ -2219,6 +2262,14 @@ export function Studio() {
                 <Play size={14} />
                 应用到预览
               </button>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12 }}>
+                <input
+                  type="checkbox"
+                  checked={autoPreview}
+                  onChange={(e) => setAutoPreview(e.target.checked)}
+                />
+                自动热同步
+              </label>
               <button onClick={() => setPreviewLarge(!previewLarge)}>
                 {previewLarge ? "缩小预览" : "放大预览"}
               </button>

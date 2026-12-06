@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { TargetPicker } from "./TargetPicker";
 import { BatchEditor } from "./BatchEditor";
 import { LineSelection } from "./LineSelection";
@@ -7,6 +8,7 @@ import type { StoryNode, StoryLine, StoryChoice } from "../engine/types";
 import { Card, Field, Check, ConditionEditor, EffectsEditor } from "./fields";
 import { Fold } from "./components";
 import { PickAsset, registerBackdrop } from "./AssetPicker";
+import { formatSceneLinesAsText, parseSceneTextToLines } from "./scriptText";
 export function ScriptEditor({
   project,
   node,
@@ -31,6 +33,8 @@ export function ScriptEditor({
   onProjectChange: (p: AuthorProject) => void;
 }) {
   const line = node.lines[lineIndex];
+  const [fastWrite, setFastWrite] = useState(false);
+  const [fastText, setFastText] = useState("");
   const changeLine = (next: StoryLine) =>
     onChange({
       ...node,
@@ -289,36 +293,91 @@ export function ScriptEditor({
       <Card
         title={`台词与演出 · ${node.lines.length} 句`}
         action={
-          <button
-            onClick={() => {
-              const id = uniqueId(
-                `${node.id}-line`,
-                project.nodes.flatMap((n) => n.lines.map((l) => l.id)),
-              );
-              onChange({
-                ...node,
-                lines: [
-                  ...node.lines,
-                  {
-                    id,
-                    text: "",
-                  },
-                ],
-              });
-              setLine(node.lines.length);
-              requestAnimationFrame(() =>
-                document
-                  .querySelector<HTMLTextAreaElement>(
-                    ".st-line.selected textarea",
-                  )
-                  ?.focus(),
-              );
-            }}
-          >
-            添加台词
-          </button>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => {
+                if (!fastWrite) {
+                  setFastText(formatSceneLinesAsText(node.lines));
+                }
+                setFastWrite(!fastWrite);
+              }}
+            >
+              {fastWrite ? "返回列表视图" : "快写模式"}
+            </button>
+            {!fastWrite && (
+              <button
+                onClick={() => {
+                  const id = uniqueId(
+                    `${node.id}-line`,
+                    project.nodes.flatMap((n) => n.lines.map((l) => l.id)),
+                  );
+                  onChange({
+                    ...node,
+                    lines: [
+                      ...node.lines,
+                      {
+                        id,
+                        text: "",
+                      },
+                    ],
+                  });
+                  setLine(node.lines.length);
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector<HTMLTextAreaElement>(
+                        ".st-line.selected textarea",
+                      )
+                      ?.focus(),
+                  );
+                }}
+              >
+                添加台词
+              </button>
+            )}
+          </div>
         }
       >
+        {fastWrite ? (
+          <div style={{ display: "grid", gap: 8 }}>
+            <p className="st-muted" style={{ margin: 0 }}>
+              每行一句，支持「角色名：台词」或纯旁白（字面冒号用「\：」转义）。应用时会按行对齐保留既有台词 ID 与立绘/配音绑定。
+            </p>
+            <textarea
+              aria-label="场景剧本快写"
+              rows={14}
+              value={fastText}
+              onChange={(e) => setFastText(e.target.value)}
+              style={{ width: "100%", fontFamily: "inherit" }}
+            />
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                className="primary"
+                type="button"
+                onClick={() => {
+                  const allIds = project.nodes.flatMap((n) =>
+                    n.lines.map((l) => l.id),
+                  );
+                  const nextLines = parseSceneTextToLines(
+                    fastText,
+                    node.lines,
+                    node.id,
+                    allIds,
+                  );
+                  onChange({ ...node, lines: nextLines });
+                  setLine(Math.min(lineIndex, Math.max(0, nextLines.length - 1)));
+                  setFastWrite(false);
+                }}
+              >
+                应用快写内容
+              </button>
+              <button type="button" onClick={() => setFastWrite(false)}>
+                取消
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
         <div className="st-line-list">
           {node.lines.map((l, i) => (
             <div
@@ -342,6 +401,66 @@ export function ScriptEditor({
                   rows={2}
                   value={l.text}
                   onFocus={() => setLine(i)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.ctrlKey &&
+                      !e.metaKey &&
+                      !e.altKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
+                      e.preventDefault();
+                      const lines = [...node.lines];
+                      lines.splice(i + 1, 0, {
+                        id: uniqueId(
+                          `${node.id}-line`,
+                          project.nodes.flatMap((n) => n.lines.map((x) => x.id)),
+                        ),
+                        ...(l.speaker ? { speaker: l.speaker } : {}),
+                        text: "",
+                      });
+                      onChange({ ...node, lines });
+                      setLine(i + 1);
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector<HTMLTextAreaElement>(
+                            ".st-line.selected textarea",
+                          )
+                          ?.focus(),
+                      );
+                    } else if (
+                      e.key === "ArrowUp" &&
+                      e.currentTarget.selectionStart === 0 &&
+                      e.currentTarget.selectionEnd === 0 &&
+                      i > 0
+                    ) {
+                      e.preventDefault();
+                      setLine(i - 1);
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector<HTMLTextAreaElement>(
+                            ".st-line.selected textarea",
+                          )
+                          ?.focus(),
+                      );
+                    } else if (
+                      e.key === "ArrowDown" &&
+                      e.currentTarget.selectionStart ===
+                        e.currentTarget.value.length &&
+                      i < node.lines.length - 1
+                    ) {
+                      e.preventDefault();
+                      setLine(i + 1);
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector<HTMLTextAreaElement>(
+                            ".st-line.selected textarea",
+                          )
+                          ?.focus(),
+                      );
+                    }
+                  }}
                   onChange={(e) =>
                     onChange({
                       ...node,
@@ -856,6 +975,8 @@ export function ScriptEditor({
               从本句预览
             </button>
           </div>
+        )}
+          </>
         )}
       </Card>
       <Card
