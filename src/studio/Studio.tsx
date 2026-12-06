@@ -917,7 +917,22 @@ export function Studio() {
   previewAction.current = () =>
     void runPreview(section === "presentations" ? mode : "scene");
   useEffect(() => {
-    if (!autoPreview || !previewVisible || !preview || !project || !node || rawDirty)
+    const targetMode = section === "presentations" ? mode : "scene";
+    if (
+      !autoPreview ||
+      !previewVisible ||
+      !preview ||
+      !project ||
+      !node ||
+      rawDirty
+    )
+      return;
+    if (
+      (preview.project === project || jsonEqual(preview.project, project)) &&
+      preview.nodeId === node.id &&
+      preview.line === lineIndex &&
+      preview.mode === targetMode
+    )
       return;
     const timer = setTimeout(() => {
       setPlaying(false);
@@ -928,13 +943,25 @@ export function Studio() {
         profile,
         nodeId: node.id,
         line: lineIndex,
-        mode: section === "presentations" ? mode : "scene",
+        mode: targetMode,
         pageIndex: 0,
         time,
       });
     }, 400);
     return () => clearTimeout(timer);
-  }, [autoPreview, previewVisible, project, node, lineIndex, section, mode, time, rawDirty, profile, sectionLevels]);
+  }, [
+    autoPreview,
+    previewVisible,
+    preview,
+    project,
+    node,
+    lineIndex,
+    section,
+    mode,
+    rawDirty,
+    profile,
+    sectionLevels,
+  ]);
   const lastLineRef = useRef<Record<string, string>>({});
   function select(id: string) {
     if (selected && node?.lines[lineIndex]?.id) {
