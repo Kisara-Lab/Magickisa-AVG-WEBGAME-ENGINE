@@ -1,5 +1,5 @@
 import { describeError, errorSentence } from "../engine/errors";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { EngineSave, StoryProject } from "../engine/types";
 import { importSave } from "../engine/save";
 import { PlayerSlots, manualSlots, saveSummary } from "./persistence";
@@ -43,7 +43,15 @@ export function SavePanel({
       );
     }
   };
-  const entries = slots.list();
+  const { entries, recoveries } = useMemo(() => {
+    const list = slots.list();
+    return {
+      entries: list,
+      recoveries: new Map(
+        list.map((entry) => [entry.id, slots.recoveryEntry(entry.id)]),
+      ),
+    };
+  }, [slots, project, version]);
   return (
     <section className="save-manager" data-version={version}>
       <p>
@@ -113,7 +121,7 @@ export function SavePanel({
       )}
       <div className="save-grid">
         {entries.map((entry) => {
-          const recovery = slots.recoveryEntry(entry.id);
+          const recovery = recoveries.get(entry.id)!;
           return (
             <article key={entry.id} data-slot={entry.id}>
               <h3>

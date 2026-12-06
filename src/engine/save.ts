@@ -51,7 +51,14 @@ export const stateSchema = z.object({
     currentTrackId: z.string().optional(),
   }),
 });
-export const saveSchema = stateSchema.extend({
+export const historyEntrySchema = stateSchema.extend({
+  id: z.string(),
+  createdAt: z.string(),
+  speaker: z.string().optional(),
+  text: z.string().optional(),
+  section: z.string().optional(),
+});
+export const saveHeaderSchema = stateSchema.extend({
   contentLayout: z.string().optional(),
   readLineIds: strings.default([]),
   schemaVersion: z.literal(3),
@@ -59,18 +66,11 @@ export const saveSchema = stateSchema.extend({
   contentVersion: z.string(),
   slotId: z.string(),
   savedAt: z.string(),
-  history: z
-    .array(
-      stateSchema.extend({
-        id: z.string(),
-        createdAt: z.string(),
-        speaker: z.string().optional(),
-        text: z.string().optional(),
-        section: z.string().optional(),
-      }),
-    )
-    .max(500),
 });
+export const saveSchema = saveHeaderSchema.extend({
+  history: z.array(historyEntrySchema).max(500),
+});
+const validatedHistory = new WeakSet<object>();
 export const slotKey = (projectId: string, slotId = "auto") =>
   `magickisa-avg:v3:${projectId}:${slotId}`;
 export function createSave(project: StoryProject, slotId = "auto"): EngineSave {
@@ -128,17 +128,31 @@ export function snapshot(save: EngineSave): SaveState {
   } = save;
   return { ...structuredClone(state), playerNotes: "" };
 }
-function validPosition(state: SaveState, p: StoryProject): void {
+type ProjectLookups = {
+  nodes: Map<string, StoryProject["nodes"][number]>;
+  sequences: Map<string, NonNullable<StoryProject["sequences"]>[number]>;
+};
+function projectLookups(p: StoryProject): ProjectLookups {
+  return {
+    nodes: new Map(p.nodes.map((n) => [n.id, n])),
+    sequences: new Map((p.sequences ?? []).map((s) => [s.id, s])),
+  };
+}
+function validPosition(
+  state: SaveState,
+  p: StoryProject,
+  lookups: ProjectLookups = projectLookups(p),
+): void {
   if (state.sequence) {
-    const sequence = p.sequences?.find((s) => s.id === state.sequence!.id);
+    const sequence = lookups.sequences.get(state.sequence.id);
     if (!sequence) throw new Error("存档演出已不存在");
     new SequenceClock(sequence, state.sequence);
   }
-  const node = p.nodes.find((n) => n.id === state.nodeId);
+  const node = lookups.nodes.get(state.nodeId);
   if (!node) throw new Error(`存档节点已不存在：${state.nodeId}`);
   if (
     state.terminalSequence &&
-    !p.sequences?.some((s) => s.id === state.terminalSequence)
+    !lookups.sequences.has(state.terminalSequence)
   )
     throw new Error("存档保留的舞台演出已不存在");
   if (state.sequence) {
@@ -166,12 +180,9 @@ function validPosition(state: SaveState, p: StoryProject): void {
     if (state.lineId !== null) throw new Error("场景出口位置不能带有台词 ID");
     state.lineIndex = node.lines.length;
   }
-  if (state.visitedNodes.some((id) => !p.nodes.some((n) => n.id === id)))
+  if (state.visitedNodes.some((id) => !lookups.nodes.has(id)))
     throw new Error("存档包含已删除的节点。");
-  if (
-    state.presentation &&
-    !p.nodes.some((n) => n.id === state.presentation?.nodeId)
-  )
+  if (state.presentation && !lookups.nodes.has(state.presentation.nodeId))
     throw new Error("演出节点不存在。");
 }
 export function importSave(
@@ -188,11 +199,13 @@ export function importSave(
       throw new Error(
         `存档内容版本 ${save.contentVersion} 与当前 ${p.version} 不同。请使用对应内容版本的游戏读取，或导入当前版本导出的存档；本引擎不自动转换内容版本。`,
       );
-    validPosition(save, p);
-    save.history.forEach((s) => validPosition(s, p));
+    const lookups = projectLookups(p);
+    validPosition(save, p, lookups);
+    save.history.forEach((s) => validPosition(s, p, lookups));
     // Completed self-target saves from older versions could retain entered=false.
     for (const state of [save, ...save.history])
       if (state.completed) state.entered = true;
+    for (const entry of save.history) validatedHistory.add(entry);
     return { ...save, slotId };
   }
   throw new Error(
@@ -218,6 +231,16 @@ export function readSave(
 }
 export function writeSave(save: EngineSave, storage: StorageAdapter): void {
   // Validate before stringify: JSON would silently turn NaN/Infinity into null.
-  saveSchema.parse(save);
+  if (!Array.isArray(save.history) || save.history.length > 500) {
+    saveSchema.parse(save);
+  } else {
+    saveHeaderSchema.parse(save);
+    for (const entry of save.history) {
+      if (!entry || typeof entry !== "object" || !validatedHistory.has(entry)) {
+        historyEntrySchema.parse(entry);
+        if (entry && typeof entry === "object") validatedHistory.add(entry);
+      }
+    }
+  }
   storage.setItem(slotKey(save.projectId, save.slotId), JSON.stringify(save));
 }

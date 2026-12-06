@@ -12,6 +12,24 @@ import type {
   StorageAdapter,
   Value,
 } from "./types";
+function cloneSave(save: EngineSave): EngineSave {
+  const { history, ...state } = save;
+  return {
+    ...structuredClone(state),
+    history: history.slice(),
+  };
+}
+function saveEqual(a: EngineSave, b: EngineSave): boolean {
+  if (a === b) return true;
+  if (a.history.length !== b.history.length) return false;
+  for (let i = 0; i < a.history.length; i++) {
+    if (a.history[i] !== b.history[i] && !jsonEqual(a.history[i], b.history[i]))
+      return false;
+  }
+  const { history: _ah, ...aRest } = a;
+  const { history: _bh, ...bRest } = b;
+  return jsonEqual(aRest, bRest);
+}
 export class EngineStore {
   readonly runtime: StoryRuntime;
   private listeners = new Set<() => void>();
@@ -48,7 +66,7 @@ export class EngineStore {
       options.observeCondition,
       options.onSkipLine,
     );
-    this.current = structuredClone(this.runtime.save);
+    this.current = cloneSave(this.runtime.save);
     this.collections = new CollectionStore(project.id, this.storage);
     this.collections.update(project, this.current, false);
   }
@@ -71,9 +89,9 @@ export class EngineStore {
   private commit(persist = true, action?: EngineAction) {
     const before = this.current;
     const changed =
-      this.eventListeners.size > 0 && !jsonEqual(before, this.runtime.save);
+      this.eventListeners.size > 0 && !saveEqual(before, this.runtime.save);
     this.runtime.save.savedAt = new Date().toISOString();
-    this.current = structuredClone(this.runtime.save);
+    this.current = cloneSave(this.runtime.save);
     this.collections.update(this.project, this.current, persist);
     if (this.storage && persist) {
       try {
