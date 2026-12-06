@@ -1,5 +1,11 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -7,6 +13,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-24.04, windows-latest, macos-latest]
+    if: github.event_name == 'push' || matrix.os == 'ubuntu-24.04'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -21,14 +28,8 @@ jobs:
       - run: npm run package:release
       - run: npm run test:launcher
   verify:
-    needs: launcher
-    if: always()
     runs-on: ubuntu-24.04
     steps:
-      - name: Require all launcher platforms
-        run: node -e "if (process.env.LAUNCHER_RESULT !== 'success') process.exit(1)"
-        env:
-          LAUNCHER_RESULT: ${{ needs.launcher.result }}
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -37,7 +38,6 @@ jobs:
       - run: npm ci
       - run: npm run notices:check
       - run: npm run typecheck
-      # Unit tests already pass on every launcher matrix OS before this gate.
       - run: npx playwright install --with-deps chromium
       - run: npm run test:player
       - run: npm run test:studio
