@@ -79,17 +79,37 @@ export function explainNext(
   const basis = state.completed
     ? structuredClone(state)
     : applyEffects(state, node.onComplete);
-  const target = project.nodes.find((n) => n.id === node.next);
+  const byId = new Map(project.nodes.map((n) => [n.id, n]));
+  const routeExplanations = (node.routes ?? []).map((r) => {
+    const target = byId.get(r.target);
+    const routeCondition = explainCondition(r.condition, basis);
+    const targetCondition = explainCondition(target?.condition, basis);
+    return {
+      routeId: r.id,
+      label: r.label || "条件路由",
+      target: r.target,
+      targetExists: !!target,
+      routeCondition,
+      targetCondition,
+      allowed: !!target && routeCondition.allowed && targetCondition.allowed,
+    };
+  });
+  const matchedRoute = routeExplanations.find((r) => r.allowed) ?? null;
+  const target = byId.get(node.next ?? "");
   const condition = explainCondition(target?.condition, basis);
   const availableChoices = explainBranches(project, node, state).filter(
     (c) => c.allowed,
   );
   return {
-    target: node.next,
-    targetExists: !!target,
-    condition,
+    target: matchedRoute?.target ?? node.next,
+    targetExists: matchedRoute ? matchedRoute.targetExists : !!target,
+    condition: matchedRoute ? matchedRoute.routeCondition : condition,
     afterComplete: basis,
     blockedByChoices: availableChoices.length > 0,
-    allowed: !!target && condition.allowed && !availableChoices.length,
+    allowed:
+      !availableChoices.length &&
+      (!!matchedRoute || (!!target && condition.allowed)),
+    routeExplanations,
+    matchedRouteId: matchedRoute?.routeId ?? null,
   };
 }

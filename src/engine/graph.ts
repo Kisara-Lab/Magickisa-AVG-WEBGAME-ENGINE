@@ -3,7 +3,7 @@ export interface StoryEdge {
   key: string;
   from: string;
   to: string;
-  kind: "next" | "choice";
+  kind: "next" | "choice" | "route";
   id?: string;
   label: string;
   conditional: boolean;
@@ -19,6 +19,9 @@ export interface GraphIssue {
 }
 export function analyzeGraph(project: StoryProject) {
   const byId = new Map(project.nodes.map((n) => [n.id, n]));
+  const evalById = new Map(
+    (project.evaluations ?? []).map((e) => [e.id, e]),
+  );
   const edges: StoryEdge[] = project.nodes.flatMap((n) => [
     ...(n.next
       ? [
@@ -32,6 +35,30 @@ export function analyzeGraph(project: StoryProject) {
             crossChapter: n.chapter !== byId.get(n.next)?.chapter,
           },
         ]
+      : []),
+    ...(n.routes ?? []).map((r) => ({
+      key: JSON.stringify([n.id, "route", r.id]),
+      from: n.id,
+      to: r.target,
+      kind: "route" as const,
+      id: r.id,
+      label: r.label || "条件路由",
+      conditional: !!(r.condition || byId.get(r.target)?.condition),
+      crossChapter: n.chapter !== byId.get(r.target)?.chapter,
+    })),
+    ...(n.evaluationId
+      ? (evalById.get(n.evaluationId)?.tiers ?? [])
+          .filter((t): t is typeof t & { target: string } => !!t.target)
+          .map((t) => ({
+            key: JSON.stringify([n.id, "route", `eval:${t.id}`]),
+            from: n.id,
+            to: t.target,
+            kind: "route" as const,
+            id: `eval:${t.id}`,
+            label: `${t.grade || t.title} →`,
+            conditional: true,
+            crossChapter: n.chapter !== byId.get(t.target)?.chapter,
+          }))
       : []),
     ...(n.choices ?? []).map((c) => ({
       key: JSON.stringify([n.id, "choice", c.id]),

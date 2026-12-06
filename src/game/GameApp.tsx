@@ -1376,6 +1376,9 @@ export function GameSession({
               statusText={statusText}
               onAdvance={advance}
               onChoose={(id) => invoke(() => store.choose(id))}
+              pendingFeedback={store.runtime.pendingFeedback}
+              onDismissFeedback={() => invoke(() => store.dismissFeedback())}
+              evaluation={store.runtime.currentEvaluation}
               onInput={(key, text) =>
                 invoke(() => store.setVariable(key, text))
               }

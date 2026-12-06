@@ -6,8 +6,18 @@ import { snapshot, importSave } from "./save";
 import { randomId } from "./id";
 import { SequenceClock } from "./sequence";
 import { valueSchema } from "./schema";
+import { resolveEvaluation, type ResolvedEvaluation } from "./evaluation";
+import { formatStoryText } from "./interpolation";
+export interface PendingChoiceFeedback {
+  choiceId: string;
+  correct?: boolean;
+  message: string;
+  retryOnWrong: boolean;
+  target?: string;
+}
 export class StoryRuntime {
   availabilityError = "";
+  pendingFeedback: PendingChoiceFeedback | null = null;
   private indexedNodes?: StoryProject["nodes"];
   private nodeIndex = new Map<string, number>();
   private nodeCount = -1;
@@ -44,9 +54,22 @@ export class StoryRuntime {
   get done() {
     return !this.node || this.save.lineIndex >= this.node.lines.length;
   }
+  get currentEvaluation(): ResolvedEvaluation | null {
+    if (!this.done || !this.node?.evaluationId) return null;
+    const profile = this.project.evaluations?.find(
+      (e) => e.id === this.node!.evaluationId,
+    );
+    return profile ? resolveEvaluation(profile, this.save.variables) : null;
+  }
   get choices(): StoryChoice[] {
     this.availabilityError = "";
-    if (!this.done || this.save.presentation || this.save.sequence) return [];
+    if (
+      !this.done ||
+      this.save.presentation ||
+      this.save.sequence ||
+      this.pendingFeedback
+    )
+      return [];
     try {
       const basis = this.save.completed
         ? this.save
@@ -207,6 +230,7 @@ export class StoryRuntime {
     this.unlock();
   }
   private move(id: string, same = false) {
+    this.pendingFeedback = null;
     this.save.sequence = null;
     this.save.terminalSequence = null;
     this.save.sequenceTokens = same ? ["enter", "exit"] : [];
@@ -219,6 +243,7 @@ export class StoryRuntime {
     this.skipHidden();
   }
   advance() {
+    if (this.pendingFeedback) return this.dismissFeedback();
     if (this.save.presentation || this.save.sequence || !this.node)
       return this.syncPosition();
     if (this.line?.input) {
@@ -256,7 +281,34 @@ export class StoryRuntime {
       }
     }
     if (this.choices.length) return this.syncPosition();
-    const next = this.node.next;
+    for (const r of this.node.routes ?? []) {
+      if (
+        !evaluateCondition(
+          r.condition,
+          this.save.variables,
+          this.save.visitedNodes,
+          this.save,
+          this.observeCondition,
+        )
+      )
+        continue;
+      const target = this.findNode(r.target);
+      if (
+        target &&
+        evaluateCondition(
+          target.condition,
+          this.save.variables,
+          this.save.visitedNodes,
+          this.save,
+          this.observeCondition,
+        )
+      ) {
+        this.checkpoint();
+        this.move(r.target);
+        return this.syncPosition();
+      }
+    }
+    const next = this.node.next || this.currentEvaluation?.target;
     if (next) {
       const target = this.findNode(next);
       if (
@@ -278,11 +330,45 @@ export class StoryRuntime {
   choose(id: string) {
     const c = this.choices.find((c) => c.id === id);
     if (!c) return this.syncPosition();
+    if (c.feedback) {
+      if (c.feedback.retryOnWrong && c.feedback.correct === false) {
+        this.save = applyEffects(this.save, c.effects);
+        if (c.once) this.save.usedChoices.push(c.id);
+        this.pendingFeedback = {
+          choiceId: c.id,
+          correct: c.feedback.correct,
+          message: formatStoryText(c.feedback.message, this.save.variables),
+          retryOnWrong: true,
+        };
+        return this.syncPosition();
+      }
+      this.checkpoint({ speaker: "选择", text: c.label });
+      this.complete();
+      this.save = applyEffects(this.save, c.effects);
+      if (c.once) this.save.usedChoices.push(c.id);
+      this.pendingFeedback = {
+        choiceId: c.id,
+        correct: c.feedback.correct,
+        message: formatStoryText(c.feedback.message, this.save.variables),
+        retryOnWrong: false,
+        target: c.target,
+      };
+      return this.syncPosition();
+    }
     this.checkpoint({ speaker: "选择", text: c.label });
     this.complete();
     this.save = applyEffects(this.save, c.effects);
     if (c.once) this.save.usedChoices.push(c.id);
     this.move(c.target, c.target === this.save.nodeId);
+    return this.syncPosition();
+  }
+  dismissFeedback() {
+    const fb = this.pendingFeedback;
+    if (!fb) return this.syncPosition();
+    this.pendingFeedback = null;
+    if (!fb.retryOnWrong && fb.target) {
+      this.move(fb.target, fb.target === this.save.nodeId);
+    }
     return this.syncPosition();
   }
   finishPresentation() {
@@ -295,6 +381,7 @@ export class StoryRuntime {
     return this.syncPosition();
   }
   rollback(index = this.save.history.length - 1) {
+    this.pendingFeedback = null;
     const point = this.save.history[index];
     if (!point) return this.syncPosition();
     const { id, createdAt, speaker, text, section, ...state } = point;
@@ -379,6 +466,7 @@ export class StoryRuntime {
     return this.syncPosition();
   }
   restore(input: unknown) {
+    this.pendingFeedback = null;
     this.save = importSave(input, this.project, this.save.slotId);
     this.enter();
     this.skipHidden();

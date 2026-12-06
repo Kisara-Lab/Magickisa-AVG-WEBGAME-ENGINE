@@ -157,6 +157,10 @@ export class EngineStore {
     this.runtime.choose(id);
     return this.commit(true, { kind: "choose", id });
   }
+  dismissFeedback() {
+    this.runtime.dismissFeedback();
+    return this.commit(true);
+  }
   jump(id: string, line = 0) {
     this.runtime.jump(id, line);
     return this.commit(true, { kind: "jump" });

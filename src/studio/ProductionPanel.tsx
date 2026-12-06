@@ -7,6 +7,7 @@ import type { StudioDataController } from "./useStudioData";
 import { Card } from "./fields";
 import { Fold } from "./components";
 import { VariableDeclarations } from "./VariableDeclarations";
+import { EvaluationEditor } from "./EvaluationEditor";
 import { GalleryEditor } from "./GalleryEditor";
 export const defaultTheme: NonNullable<StoryProject["theme"]> = {
   mode: "adv",
@@ -130,6 +131,7 @@ export function ProductionPanel({
       </Card>
       <Card title="变量声明与初始值">
         <VariableDeclarations project={project} onChange={onChange} />
+        <EvaluationEditor project={project} onChange={onChange} />
         <p>
           初始值只在新周目设置；读档、跳转和回退不会重新初始化。好感度与调查进度使用普通变量。
         </p>

@@ -6,6 +6,8 @@ import { evaluateCondition } from "./condition";
 import { SequenceStage } from "./SequenceStage";
 import { formatStoryText } from "./interpolation";
 import type { ChoiceHint } from "./choiceHints";
+import type { PendingChoiceFeedback } from "./runtime";
+import type { ResolvedEvaluation } from "./evaluation";
 export function EngineViewport({
   context,
   onAdvance,
@@ -15,6 +17,9 @@ export function EngineViewport({
   visibleText,
   statusText,
   choiceHints,
+  pendingFeedback,
+  onDismissFeedback,
+  evaluation,
 }: {
   context: EngineRendererContext;
   onAdvance: () => void;
@@ -24,9 +29,17 @@ export function EngineViewport({
   visibleText?: string;
   statusText?: string;
   choiceHints?: ChoiceHint[];
+  pendingFeedback?: PendingChoiceFeedback | null;
+  onDismissFeedback?: () => void;
+  evaluation?: ResolvedEvaluation | null;
 }) {
   const { project, node, line, save, choices } = context;
   const input = line?.input;
+  const questionImage =
+    line?.image ||
+    (!line
+      ? [...(node?.lines ?? [])].reverse().find((l) => l.image)?.image
+      : undefined);
   const [stageError, setStageError] = useState<{
     id: string;
     message: string;
@@ -72,6 +85,15 @@ export function EngineViewport({
         }}
       />
       <CharacterStage project={project} line={line} />
+      {questionImage && (
+        <div className="question-media">
+          <img
+            className="question-image"
+            src={resolveAsset(project, questionImage)}
+            alt="题目配图"
+          />
+        </div>
+      )}
       {terminal && (
         <div className="sequence-terminal" aria-label="演出保留画面">
           <SequenceStage
@@ -129,7 +151,31 @@ export function EngineViewport({
                   {paragraph(l.text)}
                 </p>
               ))}
-          {line ? (
+          {pendingFeedback ? (
+            <div
+              className={`choice-feedback ${pendingFeedback.correct === true ? "correct" : pendingFeedback.correct === false ? "wrong" : ""}`}
+              role="status"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <strong className="choice-feedback-badge">
+                {pendingFeedback.correct === true
+                  ? "回答正确"
+                  : pendingFeedback.correct === false
+                    ? "回答有误"
+                    : "作答提示"}
+              </strong>
+              <p>{pendingFeedback.message}</p>
+              {onDismissFeedback && (
+                <button
+                  type="button"
+                  className="choice-feedback-action"
+                  onClick={onDismissFeedback}
+                >
+                  {pendingFeedback.retryOnWrong ? "重新选择" : "继续"}
+                </button>
+              )}
+            </div>
+          ) : line ? (
             <>
               <span className="line-in" ref={currentText}>
                 {visibleText ?? paragraph(line.text)}
@@ -175,12 +221,38 @@ export function EngineViewport({
                 </p>
               )}
             </div>
+          ) : evaluation ? (
+            <div className="evaluation-card">
+              <div className="evaluation-header">
+                <span>{evaluation.profileTitle || "评估结果"}</span>
+                <strong>
+                  {evaluation.score}
+                  {evaluation.maxScore !== undefined
+                    ? ` / ${evaluation.maxScore}`
+                    : " 分"}
+                </strong>
+              </div>
+              {(evaluation.grade || evaluation.title) && (
+                <div className="evaluation-tier">
+                  {evaluation.grade && (
+                    <span className="evaluation-grade">{evaluation.grade}</span>
+                  )}
+                  {evaluation.title && <strong>{evaluation.title}</strong>}
+                </div>
+              )}
+              {evaluation.summary && <p>{evaluation.summary}</p>}
+              {(evaluation.target || node?.next || node?.routes?.length) && (
+                <small>点击或按 Space 继续前往后续剧情</small>
+              )}
+            </div>
           ) : (
             <span className="continue-card">
               {statusText ??
-                (node?.next ? "这一节点暂告一段落。" : "本段旅程已结束。")}
+                (node?.next || node?.routes?.length
+                  ? "这一节点暂告一段落。"
+                  : "本段旅程已结束。")}
               <small>
-                {node?.next
+                {node?.next || node?.routes?.length
                   ? "点击或按 Space 继续"
                   : "可查看历史、复盘或重新开始。"}
               </small>

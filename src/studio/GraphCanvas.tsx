@@ -603,9 +603,15 @@ function GraphWorkspace({
                 id: e.key,
                 source: e.from,
                 target: e.to,
-                sourceHandle: e.kind === "next" ? "next" : "choice:" + e.id,
+                sourceHandle:
+                  e.kind === "next"
+                    ? "next"
+                    : e.kind === "route"
+                      ? "next"
+                      : "choice:" + e.id,
                 targetHandle: "in",
-                reconnectable: "target" as const,
+                reconnectable:
+                  e.kind === "route" ? false : ("target" as const),
                 label:
                   e.label +
                   (index.byId.get(e.from)?.choices?.find((c) => c.id === e.id)
@@ -613,13 +619,23 @@ function GraphWorkspace({
                     ? " · 仅一次"
                     : "") +
                   (e.conditional ? " · 门槛" : ""),
-                ariaLabel: `${e.kind === "next" ? "下一场景" : "分支"} ${e.from} ${e.label} 到 ${e.to}${e.conditional ? " 含门槛" : ""}`,
+                ariaLabel: `${e.kind === "next" ? "下一场景" : e.kind === "route" ? "条件路由" : "分支"} ${e.from} ${e.label} 到 ${e.to}${e.conditional ? " 含门槛" : ""}`,
                 selected: e.key === edgeKey,
                 type: e.from === e.to ? "default" : "smoothstep",
                 markerEnd: { type: MarkerType.ArrowClosed },
                 style: {
-                  stroke: e.conditional ? "#77501d" : "#32270f",
-                  strokeDasharray: e.conditional ? "6 4" : undefined,
+                  stroke:
+                    e.kind === "route"
+                      ? "#2a6f97"
+                      : e.conditional
+                        ? "#77501d"
+                        : "#32270f",
+                  strokeDasharray:
+                    e.kind === "route"
+                      ? "4 4"
+                      : e.conditional
+                        ? "6 4"
+                        : undefined,
                 },
               }))}
               nodeTypes={nodeTypes}
