@@ -1,4 +1,5 @@
 import { useSelection, reveal } from "./workspace";
+import { describeError } from "../engine/errors";
 import { StoryRuntime } from "../engine/runtime";
 import { memo, useEffect, useMemo, useState, useRef } from "react";
 import {
@@ -241,13 +242,32 @@ function GraphWorkspace({
       return null;
     }
   }, [debugSource, runtime, project, authoring.data.presets]);
-  const nextExplanation =
-    state && owner ? explainNext(project, owner, state) : null;
-  const explanations =
-      state && owner
-        ? explainBranches(project, owner, { ...state, nodeId: owner.id })
-        : [],
-    isStale = debugSource === "runtime" && runtimeStale;
+  const { nextExplanation, explanations, explanationError } = useMemo(() => {
+    if (!state || !owner) {
+      return {
+        nextExplanation: null,
+        explanations: [] as ReturnType<typeof explainBranches>,
+        explanationError: "",
+      };
+    }
+    try {
+      return {
+        nextExplanation: explainNext(project, owner, state),
+        explanations: explainBranches(project, owner, {
+          ...state,
+          nodeId: owner.id,
+        }),
+        explanationError: "",
+      };
+    } catch (error) {
+      return {
+        nextExplanation: null,
+        explanations: [] as ReturnType<typeof explainBranches>,
+        explanationError: `无法检查出口：${describeError(error)}`,
+      };
+    }
+  }, [state, owner, project]);
+  const isStale = debugSource === "runtime" && runtimeStale;
   function patch(n: StoryNode) {
     onChange({
       ...project,
@@ -585,6 +605,7 @@ function GraphWorkspace({
                 target: e.to,
                 sourceHandle: e.kind === "next" ? "next" : "choice:" + e.id,
                 targetHandle: "in",
+                reconnectable: "target" as const,
                 label:
                   e.label +
                   (index.byId.get(e.from)?.choices?.find((c) => c.id === e.id)
@@ -603,13 +624,14 @@ function GraphWorkspace({
               }))}
               nodeTypes={nodeTypes}
               onConnect={connect}
-              onReconnect={(old, c) =>
+              onReconnect={(old, c) => {
+                if (c.source !== old.source) return;
                 connect({
                   ...c,
                   source: old.source,
                   sourceHandle: old.sourceHandle ?? null,
-                })
-              }
+                });
+              }}
               onNodeClick={(_, n) => {
                 onSelect(n.id);
                 setEdgeKey("");
@@ -960,6 +982,8 @@ function GraphWorkspace({
             </select>
             {isStale ? (
               <p role="status">工程已修改，解释待更新；请手动刷新预览。</p>
+            ) : explanationError ? (
+              <p role="alert">{explanationError}</p>
             ) : state && owner ? (
               <>
                 <p>
