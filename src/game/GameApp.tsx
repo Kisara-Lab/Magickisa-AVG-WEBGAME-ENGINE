@@ -7,7 +7,7 @@ import {
 } from "../engine/uiConfig";
 import { usePlayerNotices } from "./usePlayerNotices";
 import { choiceHints } from "../engine/choiceHints";
-import { interpolate } from "../engine/interpolation";
+import { formatStoryText } from "../engine/interpolation";
 import { PlayerGate } from "./PlayerGate";
 import { useVoice } from "./useVoice";
 import { SequencePlayer } from "../engine/SequenceStage";
@@ -320,10 +320,7 @@ export function GameSession({
       setError(describeError(e));
     }
   };
-  const text = interpolate(
-    (line?.text ?? "").replace(/\*\*/g, ""),
-    save.variables,
-  );
+  const text = formatStoryText(line?.text ?? "", save.variables);
   const segments = useMemo(() => graphemes(text), [text]);
   const revealKey = `${save.nodeId}:${line?.id}:${text}`;
   const [pageActive, setPageActive] = useState(true);
@@ -976,40 +973,49 @@ export function GameSession({
                   historyScroll.current = e.currentTarget.scrollTop;
                 }}
               >
-                {save.history
-                  .filter(
-                    (h) =>
-                      h.text &&
-                      `${h.speaker} ${h.text}`.includes(historySearch),
-                  )
-                  .map((h) => (
-                    <article key={h.id}>
-                      <strong>{h.speaker}</strong>
-                      <small>{h.section}</small>
-                      <p>{h.text}</p>
-                      <button
-                        onClick={() =>
-                          confirm(
-                            "回到此处会截断之后的剧情历史；玩家笔记与已获得收藏保留。继续？",
-                            () => {
-                              invoke(() =>
-                                store.rollback(
-                                  save.history.findIndex((x) => x.id === h.id),
-                                ),
-                              );
-                              setPanel(null);
-                            },
-                          )
-                        }
-                      >
-                        回到这里
-                      </button>
-                    </article>
-                  ))}
-                {!save.history.some(
-                  (h) =>
-                    h.text && `${h.speaker} ${h.text}`.includes(historySearch),
-                ) && <p>暂无匹配的历史。</p>}
+                {(() => {
+                  const formatted = save.history
+                    .filter((h) => h.text)
+                    .map((h) => ({
+                      entry: h,
+                      speaker: formatStoryText(h.speaker ?? "", h.variables),
+                      text: formatStoryText(h.text ?? "", h.variables),
+                    }))
+                    .filter((item) =>
+                      `${item.speaker} ${item.text}`.includes(historySearch),
+                    );
+                  return (
+                    <>
+                      {formatted.map(({ entry: h, speaker, text }) => (
+                        <article key={h.id}>
+                          <strong>{speaker}</strong>
+                          <small>{h.section}</small>
+                          <p>{text}</p>
+                          <button
+                            onClick={() =>
+                              confirm(
+                                "回到此处会截断之后的剧情历史；玩家笔记与已获得收藏保留。继续？",
+                                () => {
+                                  invoke(() =>
+                                    store.rollback(
+                                      save.history.findIndex(
+                                        (x) => x.id === h.id,
+                                      ),
+                                    ),
+                                  );
+                                  setPanel(null);
+                                },
+                              )
+                            }
+                          >
+                            回到这里
+                          </button>
+                        </article>
+                      ))}
+                      {!formatted.length && <p>暂无匹配的历史。</p>}
+                    </>
+                  );
+                })()}
               </div>
             </>
           ) : panel === "chapters" ? (
@@ -1128,7 +1134,12 @@ export function GameSession({
   );
   if (!started)
     return (
-      <div className="player-root" style={css}>
+      <div
+        className={
+          preferences.reduceMotion ? "player-root reduce-motion" : "player-root"
+        }
+        style={css}
+      >
         <TitleScreenHost
           project={project}
           audioBlocked={blocked}
@@ -1160,7 +1171,11 @@ export function GameSession({
     );
   return (
     <div
-      className="app player-root"
+      className={
+        preferences.reduceMotion
+          ? "app player-root reduce-motion"
+          : "app player-root"
+      }
       style={css}
       onPointerDownCapture={() => {
         pointerNavigation.current = true;

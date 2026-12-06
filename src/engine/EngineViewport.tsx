@@ -4,7 +4,7 @@ import { resolveAsset, resolveScene } from "./media";
 import { CharacterStage } from "./character";
 import { evaluateCondition } from "./condition";
 import { SequenceStage } from "./SequenceStage";
-import { interpolate } from "./interpolation";
+import { formatStoryText } from "./interpolation";
 import type { ChoiceHint } from "./choiceHints";
 export function EngineViewport({
   context,
@@ -52,8 +52,7 @@ export function EngineViewport({
     (last, entry, i) => (entry.pageBreak ? i : last),
     0,
   );
-  const paragraph = (text: string) =>
-    interpolate(text.replace(/\*\*/g, ""), save.variables);
+  const paragraph = (text: string) => formatStoryText(text, save.variables);
   return (
     <section
       className={`stage ${nvl ? "stage-nvl" : ""} ${node?.presentation === "dedication" && !context.save.presentation && !context.save.completed ? "dedication-stage" : ""}`}
@@ -100,7 +99,10 @@ export function EngineViewport({
           <p role="alert">{stageError.message}</p>
         )}
         <div className="speaker">
-          {line?.speaker || node?.speaker || "旁白"}
+          {formatStoryText(
+            line?.speaker || node?.speaker || "旁白",
+            save.variables,
+          )}
         </div>
         <div className="dialogue-text">
           {nvl &&
@@ -119,7 +121,11 @@ export function EngineViewport({
               )
               .map((l) => (
                 <p className="nvl-previous" key={l.id}>
-                  {l.speaker && <strong>{l.speaker}： </strong>}
+                  {l.speaker && (
+                    <strong>
+                      {formatStoryText(l.speaker, save.variables)}：{" "}
+                    </strong>
+                  )}
                   {paragraph(l.text)}
                 </p>
               ))}
@@ -133,9 +139,9 @@ export function EngineViewport({
                   className="story-input"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {input.label}
+                  {formatStoryText(input.label, save.variables)}
                   <input
-                    aria-label={input.label}
+                    aria-label={formatStoryText(input.label, save.variables)}
                     maxLength={input.maxLength}
                     value={String(save.variables[input.key] ?? "")}
                     onChange={(e) => onInput(input.key, e.target.value)}
@@ -159,7 +165,7 @@ export function EngineViewport({
                   }}
                 >
                   <b>{String.fromCharCode(65 + i)}</b>
-                  <span>{c.label}</span>
+                  <span>{formatStoryText(c.label, save.variables)}</span>
                   {reason && <small>{reason}</small>}
                 </button>
               ))}

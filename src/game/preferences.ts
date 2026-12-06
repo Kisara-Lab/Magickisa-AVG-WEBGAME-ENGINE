@@ -8,6 +8,7 @@ export interface PlayerPreferences {
   autoDelay: number;
   wheel: boolean;
   musicLabel: boolean;
+  reduceMotion: boolean;
   volume: number;
   muted: boolean;
   bgmVolume: number;
@@ -22,6 +23,7 @@ export const defaultPreferences: PlayerPreferences = {
   autoDelay: 2.6,
   wheel: true,
   musicLabel: true,
+  reduceMotion: false,
   volume: 1,
   muted: false,
   bgmVolume: 1,
@@ -54,7 +56,7 @@ export function readPreferences(
   ] as const)
     if (typeof input[key] === "number" && Number.isFinite(input[key]))
       p[key] = Math.max(min, Math.min(max, input[key]));
-  for (const key of ["wheel", "musicLabel", "muted"] as const)
+  for (const key of ["wheel", "musicLabel", "reduceMotion", "muted"] as const)
     if (typeof input[key] === "boolean") p[key] = input[key];
   return p;
 }

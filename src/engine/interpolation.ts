@@ -9,3 +9,6 @@ export function interpolate(text: string, variables: Variables) {
     String(variables[key.trim()] ?? ""),
   );
 }
+export function formatStoryText(text: string, variables: Variables) {
+  return interpolate(text.replace(/\*\*/g, ""), variables);
+}

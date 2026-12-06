@@ -1,4 +1,4 @@
-﻿.player-root {
+.player-root {
   color: #f3ead9;
   --player-font: 21px;
   --player-leading: 1.8;
@@ -296,7 +296,13 @@
     font-size: 13px;
   }
   .player-root .notebook-strip {
-    display: none;
+    padding: 8px 12px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .player-root .notebook-strip input {
+    min-width: 0;
+    font-size: 14px;
   }
   .player-root .avg-shell {
     padding-bottom: env(safe-area-inset-bottom);
