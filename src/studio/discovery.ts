@@ -443,7 +443,8 @@ export function usages(p: AuthorProject): Usage[] {
       mode,
       items: {},
     };
-    asset(media?.audio, "ED", "演出音频", {
+    const label = mode === "opening" ? "OP" : "ED";
+    asset(media?.audio, label, "演出音频", {
       ...pos,
       field: "演出音乐路径",
     });
@@ -451,11 +452,21 @@ export function usages(p: AuthorProject): Usage[] {
       ...pos,
       field: "LRC 歌词路径",
     });
-    asset(p.media.ending?.image, "ED", "片尾背景", {
-      ...pos,
-      field: "ED 背景图片",
-    });
   }
+  (p.media.opening?.images ?? []).forEach((image, i) => {
+    asset(image, "OP", "片头分镜", {
+      section: "presentations",
+      mode: "opening",
+      items: {},
+      field: `OP 镜头 ${i + 1}`,
+    });
+  });
+  asset(p.media.ending?.image, "ED", "片尾背景", {
+    section: "presentations",
+    mode: "ending",
+    items: {},
+    field: "ED 背景图片",
+  });
   return result;
 }
 export const helpContent: Record<

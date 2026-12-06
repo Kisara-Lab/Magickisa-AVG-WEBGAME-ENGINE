@@ -292,21 +292,23 @@ export function Fold({
   summary,
   children,
   className = "",
+  defaultOpen = false,
 }: {
   title: string;
   summary?: string;
   children: ReactNode;
   className?: string;
+  defaultOpen?: boolean;
 }) {
   const context = useContext(WorkspaceContext);
   const ref = useRef<HTMLDetailsElement>(null);
   const key = `magickisa:fold:${context?.scope}:${context?.section}:${title}`;
   useLayoutEffect(() => {
     if (ref.current) {
-      ref.current.open = preference<boolean>(key, false) === true;
+      ref.current.open = preference<boolean>(key, defaultOpen) === true;
       delete ref.current.dataset.temporaryOpen;
     }
-  }, [key]);
+  }, [key, defaultOpen]);
   return (
     <details ref={ref} className={`st-fold ${className}`}>
       <summary

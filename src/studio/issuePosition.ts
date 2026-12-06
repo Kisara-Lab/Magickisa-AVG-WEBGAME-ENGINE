@@ -253,7 +253,9 @@ export function issuePosition(
           ? "总时长（秒）"
           : part === "audio"
             ? "演出音乐路径"
-            : "",
+            : part === "credits" && item === "studioUrl"
+              ? "工作室链接"
+              : "",
     };
   const projectField = (
     {
