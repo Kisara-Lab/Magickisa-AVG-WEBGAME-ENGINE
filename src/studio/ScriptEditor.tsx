@@ -301,7 +301,7 @@ export function ScriptEditor({
                   ...node.lines,
                   {
                     id,
-                    text: "新的台词。",
+                    text: "",
                   },
                 ],
               });
