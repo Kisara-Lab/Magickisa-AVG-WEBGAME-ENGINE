@@ -270,12 +270,26 @@ export function usages(p: AuthorProject): Usage[] {
       field: "完成时效果",
     });
 
+    for (const r of n.routes ?? []) {
+      add("script", r.target, n.title, `条件路由 · ${r.label || r.id}`, {
+        ...pos,
+        field: "条件自动路由",
+      });
+      condition(r.condition, n.title, `条件路由 · ${r.label || r.id}`, {
+        ...pos,
+        field: "条件自动路由",
+      });
+    }
     for (const l of n.lines) {
       const line = {
         ...pos,
         lineId: l.id,
         field: "台词正文",
       };
+      asset(l.image, `${n.title} · ${l.id}`, "题目配图", {
+        ...line,
+        field: "题目配图",
+      });
       asset(l.voice, `${n.title} · ${l.id}`, "台词配音", {
         ...line,
         field: "本句配音",
@@ -466,6 +480,15 @@ export function usages(p: AuthorProject): Usage[] {
     mode: "ending",
     items: {},
     field: "ED 背景图片",
+  });
+  p.evaluations?.forEach((ev) => {
+    ev.tiers.forEach((tier) => {
+      add("script", tier.target, ev.title || ev.id, `评估档位 · ${tier.grade}`, {
+        section: "project",
+        items: {},
+        field: "得分评估方案",
+      });
+    });
   });
   return result;
 }

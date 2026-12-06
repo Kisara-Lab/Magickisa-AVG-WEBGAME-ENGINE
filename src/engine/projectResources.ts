@@ -62,6 +62,7 @@ export function mapProjectResources(
   p.nodes.forEach((n) => {
     n.background = optional(n.background);
     n.lines.forEach((l) => {
+      l.image = optional(l.image);
       l.voice = optional(l.voice);
     });
   });

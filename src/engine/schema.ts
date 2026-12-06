@@ -80,6 +80,7 @@ const line = z
   .object({
     id,
     text: z.string(),
+    image: z.string().optional(),
     voice: id.optional(),
     sequence: id.optional(),
     pageBreak: z.boolean().optional(),
@@ -93,6 +94,13 @@ const line = z
       .optional(),
   })
   .strict();
+const choiceFeedback = z
+  .object({
+    correct: z.boolean().optional(),
+    message: z.string(),
+    retryOnWrong: z.boolean().optional(),
+  })
+  .strict();
 const choice = z
   .object({
     id,
@@ -101,6 +109,35 @@ const choice = z
     once: z.boolean().optional(),
     condition: conditionSchema.optional(),
     effects: z.array(effectSchema).optional(),
+    feedback: choiceFeedback.optional(),
+  })
+  .strict();
+const routeSchema = z
+  .object({
+    id,
+    label: z.string().optional(),
+    target: id,
+    condition: conditionSchema.optional(),
+  })
+  .strict();
+const evaluationTierSchema = z
+  .object({
+    id,
+    minScore: z.number().finite().optional(),
+    maxScore: z.number().finite().optional(),
+    grade: z.string(),
+    title: z.string(),
+    summary: z.string(),
+    target: id.optional(),
+  })
+  .strict();
+const evaluationProfileSchema = z
+  .object({
+    id,
+    title: z.string(),
+    scoreKey: id,
+    maxScore: z.number().finite().positive().optional(),
+    tiers: z.array(evaluationTierSchema),
   })
   .strict();
 const node = z
@@ -113,6 +150,8 @@ const node = z
     speaker: z.string().optional(),
     lines: z.array(line),
     next: id.optional(),
+    routes: z.array(routeSchema).optional(),
+    evaluationId: id.optional(),
     choices: z.array(choice).optional(),
     onEnter: z.array(effectSchema).optional(),
     onComplete: z.array(effectSchema).optional(),
@@ -184,6 +223,7 @@ export const projectSchema = z
           .strict(),
       )
       .optional(),
+    evaluations: z.array(evaluationProfileSchema).optional(),
     startNodeId: id,
     nodes: z.array(node).min(1),
     materials: z.array(
@@ -392,8 +432,41 @@ export function validateProject(input: unknown): ValidationIssue[] {
         issues.push({ path, message: `audio does not exist: ${e.trackId}` });
     }
   }
+  const evaluationIds = new Set((p.evaluations ?? []).map((e) => e.id));
+  duplicate(
+    (p.evaluations ?? []).map((e) => e.id),
+    "evaluations",
+  );
+  for (const [i, ev] of (p.evaluations ?? []).entries()) {
+    duplicate(
+      ev.tiers.map((t) => t.id),
+      `evaluations.${i}.tiers`,
+    );
+    for (const [j, tier] of ev.tiers.entries()) {
+      ref(tier.target, `evaluations.${i}.tiers.${j}.target`);
+      if (
+        tier.minScore !== undefined &&
+        tier.maxScore !== undefined &&
+        tier.minScore > tier.maxScore
+      ) {
+        issues.push({
+          path: `evaluations.${i}.tiers.${j}.minScore`,
+          message: "最低分不能大于最高分",
+        });
+      }
+    }
+  }
   for (const n of p.nodes) {
     ref(n.next, `nodes.${n.id}.next`);
+    if (n.evaluationId && !evaluationIds.has(n.evaluationId))
+      issues.push({
+        path: `nodes.${n.id}.evaluationId`,
+        message: `评估方案不存在：${n.evaluationId}`,
+      });
+    for (const [rIndex, r] of (n.routes ?? []).entries()) {
+      ref(r.target, `nodes.${n.id}.routes.${rIndex}.target`);
+      condition(r.condition, `nodes.${n.id}.routes.${rIndex}.condition`);
+    }
     condition(n.condition, n.id);
     effects(n.onEnter, n.id);
     effects(n.onComplete, n.id);

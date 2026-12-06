@@ -73,11 +73,36 @@ export function renameVariable(
             : match,
       );
     }
+    for (const route of node.routes ?? []) {
+      condition(route.condition, `${path}.routes.${route.id}.condition`);
+    }
     for (const choice of node.choices ?? []) {
       condition(choice.condition, `${path}.choices.${choice.id}.condition`);
       effects(choice.effects, `${path}.choices.${choice.id}.effects`);
+      if (choice.feedback?.message) {
+        choice.feedback.message = choice.feedback.message.replace(
+          /\{\{([^}]+)\}\}/g,
+          (match, name: string) =>
+            name.trim() === from
+              ? `{{${key(name.trim(), `${path}.choices.${choice.id}.feedback.message`)}}}`
+              : match,
+        );
+      }
     }
   }
+  p.evaluations?.forEach((ev, i) => {
+    ev.scoreKey = key(ev.scoreKey, `evaluations.${i}.scoreKey`);
+    const rewriteText = (text: string, field: string) =>
+      text.replace(/\{\{([^}]+)\}\}/g, (match, name: string) =>
+        name.trim() === from ? `{{${key(name.trim(), field)}}}` : match,
+      );
+    ev.title = rewriteText(ev.title, `evaluations.${i}.title`);
+    ev.tiers.forEach((t, j) => {
+      t.grade = rewriteText(t.grade, `evaluations.${i}.tiers.${j}.grade`);
+      t.title = rewriteText(t.title, `evaluations.${i}.tiers.${j}.title`);
+      t.summary = rewriteText(t.summary, `evaluations.${i}.tiers.${j}.summary`);
+    });
+  });
   p.materials.forEach((item) =>
     condition(item.unlock, `materials.${item.id}.unlock`),
   );

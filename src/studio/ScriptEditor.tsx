@@ -656,6 +656,21 @@ export function ScriptEditor({
                   }}
                 />
                 <Field
+                  label="题目配图"
+                  value={line.image ?? ""}
+                  onChange={(image) => {
+                    const next = { ...line };
+                    if (image) next.image = image;
+                    else delete next.image;
+                    changeLine(next);
+                  }}
+                />
+                <PickAsset
+                  kind="image"
+                  label="挑选题目配图"
+                  onPick={(image) => changeLine({ ...line, image })}
+                />
+                <Field
                   label="本句配音"
                   value={line.voice ?? ""}
                   onChange={(voice) => {
@@ -1091,6 +1106,72 @@ export function ScriptEditor({
                     })
                   }
                 />
+                <div className="st-rule">
+                  <strong>即时答题反馈（可选）</strong>
+                  <div className="st-fields">
+                    <Field
+                      label="判定结果"
+                      value={
+                        c.feedback?.correct === true
+                          ? "correct"
+                          : c.feedback?.correct === false
+                            ? "wrong"
+                            : ""
+                      }
+                      options={[
+                        { value: "", label: "普通提示" },
+                        { value: "correct", label: "回答正确" },
+                        { value: "wrong", label: "回答错误" },
+                      ]}
+                      onChange={(v) => {
+                        const nextFb = {
+                          message: c.feedback?.message ?? "",
+                          ...(c.feedback?.retryOnWrong
+                            ? { retryOnWrong: true }
+                            : {}),
+                          ...(v === "correct"
+                            ? { correct: true }
+                            : v === "wrong"
+                              ? { correct: false }
+                              : {}),
+                        };
+                        change({ ...c, feedback: nextFb });
+                      }}
+                    />
+                    <Field
+                      label="反馈与解析文案"
+                      value={c.feedback?.message ?? ""}
+                      onChange={(message) => {
+                        if (!message && c.feedback?.correct === undefined && !c.feedback?.retryOnWrong) {
+                          const next = { ...c };
+                          delete next.feedback;
+                          change(next);
+                        } else {
+                          change({
+                            ...c,
+                            feedback: { ...c.feedback, message },
+                          });
+                        }
+                      }}
+                    />
+                  </div>
+                  <Check
+                    label="答错时留在当前题重选"
+                    value={!!c.feedback?.retryOnWrong}
+                    onChange={(retryOnWrong) =>
+                      change({
+                        ...c,
+                        feedback: {
+                          message: c.feedback?.message ?? "",
+                          ...(c.feedback?.correct !== undefined
+                            ? { correct: c.feedback.correct }
+                            : {}),
+                          ...(retryOnWrong ? { retryOnWrong: true } : {}),
+                        },
+                      })
+                    }
+                  />
+                </div>
               </Fold>
             </div>
           );
@@ -1100,9 +1181,108 @@ export function ScriptEditor({
         )}
       </Card>
       <Fold
-        title="场景逻辑"
-        summary={`${node.condition ? 1 : 0} 个进入条件 · ${(node.onEnter?.length || 0) + (node.onComplete?.length || 0)} 个效果`}
+        title="场景逻辑与条件路由"
+        summary={`${node.condition ? 1 : 0} 个进入条件 · ${node.routes?.length || 0} 条条件路由 · ${(node.onEnter?.length || 0) + (node.onComplete?.length || 0)} 个效果`}
       >
+        <div className="st-fields">
+          <Field
+            label="绑定得分评估"
+            value={node.evaluationId ?? ""}
+            options={[
+              { value: "", label: "无评估卡片" },
+              ...(project.evaluations ?? []).map((ev) => ({
+                value: ev.id,
+                label: ev.title || ev.id,
+              })),
+            ]}
+            onChange={(evaluationId) => {
+              const n = { ...node };
+              if (evaluationId) n.evaluationId = evaluationId;
+              else delete n.evaluationId;
+              onChange(n);
+            }}
+          />
+        </div>
+        <div className="st-rule">
+          <div className="st-inline">
+            <strong>条件自动路由（按顺序匹配，优先于下一场景）</strong>
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...node,
+                  routes: [
+                    ...(node.routes ?? []),
+                    {
+                      id: uniqueId(
+                        `${node.id}-route`,
+                        (node.routes ?? []).map((r) => r.id),
+                      ),
+                      label: "条件路由",
+                      target: node.next || node.id,
+                    },
+                  ],
+                })
+              }
+            >
+              添加条件路由
+            </button>
+          </div>
+          {(node.routes ?? []).map((r, rIdx) => {
+            const patchRoute = (nextRoute: typeof r) =>
+              onChange({
+                ...node,
+                routes: node.routes!.map((v, k) => (k === rIdx ? nextRoute : v)),
+              });
+            return (
+              <div className="st-rule" key={r.id}>
+                <div className="st-inline">
+                  <span>路由 {rIdx + 1}</span>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => {
+                      const nextRoutes = node.routes!.filter(
+                        (_, k) => k !== rIdx,
+                      );
+                      const nextNode = { ...node };
+                      if (nextRoutes.length) nextNode.routes = nextRoutes;
+                      else delete nextNode.routes;
+                      onChange(nextNode);
+                    }}
+                  >
+                    删除路由
+                  </button>
+                </div>
+                <div className="st-fields">
+                  <Field
+                    label="路由名称"
+                    value={r.label ?? ""}
+                    onChange={(label) => patchRoute({ ...r, label })}
+                  />
+                  <TargetPicker
+                    nodes={project.nodes}
+                    label="跳转目标"
+                    value={r.target}
+                    onChange={(target) => patchRoute({ ...r, target })}
+                  />
+                </div>
+                <ConditionEditor
+                  materials={project.materials}
+                  label="触发条件"
+                  nodes={project.nodes}
+                  value={r.condition}
+                  onChange={(condition) => {
+                    const next = { ...r };
+                    if (condition) next.condition = condition;
+                    else delete next.condition;
+                    patchRoute(next);
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
         <ConditionEditor
           materials={project.materials}
           label="进入条件"

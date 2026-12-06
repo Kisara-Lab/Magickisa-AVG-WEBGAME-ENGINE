@@ -41,6 +41,7 @@ export interface CharacterLayer {
 export interface StoryLine {
   id: string;
   text: string;
+  image?: string;
   voice?: string;
   sequence?: string;
   pageBreak?: boolean;
@@ -51,6 +52,11 @@ export interface StoryLine {
   condition?: Condition;
   input?: { key: string; label: string; maxLength: number };
 }
+export interface ChoiceFeedback {
+  correct?: boolean;
+  message: string;
+  retryOnWrong?: boolean;
+}
 export interface StoryChoice {
   id: string;
   label: string;
@@ -58,6 +64,29 @@ export interface StoryChoice {
   once?: boolean;
   condition?: Condition;
   effects?: Effect[];
+  feedback?: ChoiceFeedback;
+}
+export interface StoryRoute {
+  id: string;
+  label?: string;
+  target: string;
+  condition?: Condition;
+}
+export interface EvaluationTier {
+  id: string;
+  minScore?: number;
+  maxScore?: number;
+  grade: string;
+  title: string;
+  summary: string;
+  target?: string;
+}
+export interface EvaluationProfile {
+  id: string;
+  title: string;
+  scoreKey: string;
+  maxScore?: number;
+  tiers: EvaluationTier[];
 }
 export interface StoryNode {
   id: string;
@@ -68,6 +97,8 @@ export interface StoryNode {
   speaker?: string;
   lines: StoryLine[];
   next?: string;
+  routes?: StoryRoute[];
+  evaluationId?: string;
   choices?: StoryChoice[];
   onEnter?: Effect[];
   onComplete?: Effect[];
@@ -170,6 +201,7 @@ export interface StoryProject {
     dialogueWidth: number;
   };
   gallery?: { id: string; title: string; asset: string; unlock?: Condition }[];
+  evaluations?: EvaluationProfile[];
   startNodeId: string;
   nodes: StoryNode[];
   materials: MaterialEntry[];

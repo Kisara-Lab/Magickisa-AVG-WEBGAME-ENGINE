@@ -58,9 +58,19 @@ export function logicSites(p: StoryProject) {
           site: { ...site(["lines", j, "input", "key"]), lineId: l.id },
         });
     });
+    n.routes?.forEach((r, j) => {
+      condition(r.condition, site(["routes", j, "condition"]));
+    });
     n.choices?.forEach((c, j) => {
       condition(c.condition, site(["choices", j, "condition"]));
       effects(c.effects, site(["choices", j, "effects"]));
+    });
+  });
+  p.evaluations?.forEach((ev, i) => {
+    variables.push({
+      key: ev.scoreKey,
+      mode: "read",
+      site: { path: ["evaluations", i, "scoreKey"] },
     });
   });
   p.materials.forEach((m, i) =>
