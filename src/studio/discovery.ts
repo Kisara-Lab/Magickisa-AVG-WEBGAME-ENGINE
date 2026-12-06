@@ -490,6 +490,20 @@ export function usages(p: AuthorProject): Usage[] {
       });
     });
   });
+  p.minigames?.forEach((m) => {
+    const pos: EditorPosition = {
+      section: "project",
+      items: {},
+      field: "小游戏配置",
+    };
+    if (m.mode === "iframe") {
+      asset(m.src, m.title || m.id, "小游戏页面", pos);
+    }
+    condition(m.unlock, m.title || m.id, "小游戏解锁条件", pos);
+    effects(m.onWin, m.title || m.id, "小游戏胜利效果", pos);
+    effects(m.onLose, m.title || m.id, "小游戏失败效果", pos);
+    effects(m.onComplete, m.title || m.id, "小游戏完成效果", pos);
+  });
   return result;
 }
 export const helpContent: Record<

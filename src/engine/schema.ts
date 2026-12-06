@@ -76,6 +76,31 @@ const layer = z
     enter: z.string().optional(),
   })
   .strict();
+const minigameTriggerSchema = z
+  .object({
+    minigameId: id,
+    config: z.record(z.string(), valueSchema).optional(),
+    winTarget: id.optional(),
+    loseTarget: id.optional(),
+  })
+  .strict();
+const minigameDefinitionSchema = z
+  .object({
+    id,
+    title: z.string(),
+    description: z.string().optional(),
+    mode: z.enum(["registered", "iframe"]),
+    componentId: z.string().optional(),
+    src: z.string().optional(),
+    scoreVariable: id.optional(),
+    outcomeVariable: id.optional(),
+    config: z.record(z.string(), valueSchema).optional(),
+    unlock: conditionSchema.optional(),
+    onWin: z.array(effectSchema).optional(),
+    onLose: z.array(effectSchema).optional(),
+    onComplete: z.array(effectSchema).optional(),
+  })
+  .strict();
 const line = z
   .object({
     id,
@@ -92,6 +117,7 @@ const line = z
     input: z
       .object({ key: id, label: id, maxLength: z.number().int().positive() })
       .optional(),
+    minigame: minigameTriggerSchema.optional(),
   })
   .strict();
 const choiceFeedback = z
@@ -152,6 +178,7 @@ const node = z
     next: id.optional(),
     routes: z.array(routeSchema).optional(),
     evaluationId: id.optional(),
+    minigame: minigameTriggerSchema.optional(),
     choices: z.array(choice).optional(),
     onEnter: z.array(effectSchema).optional(),
     onComplete: z.array(effectSchema).optional(),
@@ -224,6 +251,7 @@ export const projectSchema = z
       )
       .optional(),
     evaluations: z.array(evaluationProfileSchema).optional(),
+    minigames: z.array(minigameDefinitionSchema).optional(),
     startNodeId: id,
     nodes: z.array(node).min(1),
     materials: z.array(
@@ -456,8 +484,45 @@ export function validateProject(input: unknown): ValidationIssue[] {
       }
     }
   }
+  const minigameIds = new Set((p.minigames ?? []).map((m) => m.id));
+  duplicate(
+    (p.minigames ?? []).map((m) => m.id),
+    "minigames",
+  );
+  for (const [i, m] of (p.minigames ?? []).entries()) {
+    if (m.mode === "iframe") {
+      if (!m.src || !validPublicLink(m.src))
+        issues.push({
+          path: `minigames.${i}.src`,
+          message: "iframe 小游戏需要有效的 HTTP(S) 或相对路径链接。",
+        });
+    } else if (!m.componentId?.trim()) {
+      issues.push({
+        path: `minigames.${i}.componentId`,
+        message: "注册组件模式的小游戏需要填写组件 ID。",
+      });
+    }
+    condition(m.unlock, `minigames.${i}.unlock`);
+    effects(m.onWin, `minigames.${i}.onWin`);
+    effects(m.onLose, `minigames.${i}.onLose`);
+    effects(m.onComplete, `minigames.${i}.onComplete`);
+  }
+  const checkTrigger = (
+    trigger: { minigameId: string; winTarget?: string; loseTarget?: string } | undefined,
+    path: string,
+  ) => {
+    if (!trigger) return;
+    if (!minigameIds.has(trigger.minigameId))
+      issues.push({
+        path: `${path}.minigameId`,
+        message: `小游戏不存在：${trigger.minigameId}`,
+      });
+    ref(trigger.winTarget, `${path}.winTarget`);
+    ref(trigger.loseTarget, `${path}.loseTarget`);
+  };
   for (const n of p.nodes) {
     ref(n.next, `nodes.${n.id}.next`);
+    checkTrigger(n.minigame, `nodes.${n.id}.minigame`);
     if (n.evaluationId && !evaluationIds.has(n.evaluationId))
       issues.push({
         path: `nodes.${n.id}.evaluationId`,
@@ -476,6 +541,7 @@ export function validateProject(input: unknown): ValidationIssue[] {
       effects(c.effects, c.id);
     }
     for (const l of n.lines) {
+      checkTrigger(l.minigame, `nodes.${n.id}.lines.${l.id}.minigame`);
       if (
         l.input &&
         p.variables?.[l.input.key] &&

@@ -73,6 +73,24 @@ export function logicSites(p: StoryProject) {
       site: { path: ["evaluations", i, "scoreKey"] },
     });
   });
+  p.minigames?.forEach((m, i) => {
+    if (m.scoreVariable)
+      variables.push({
+        key: m.scoreVariable,
+        mode: "write",
+        site: { path: ["minigames", i, "scoreVariable"] },
+      });
+    if (m.outcomeVariable)
+      variables.push({
+        key: m.outcomeVariable,
+        mode: "write",
+        site: { path: ["minigames", i, "outcomeVariable"] },
+      });
+    condition(m.unlock, { path: ["minigames", i, "unlock"] });
+    effects(m.onWin, { path: ["minigames", i, "onWin"] });
+    effects(m.onLose, { path: ["minigames", i, "onLose"] });
+    effects(m.onComplete, { path: ["minigames", i, "onComplete"] });
+  });
   p.materials.forEach((m, i) =>
     condition(m.unlock, { path: ["materials", i, "unlock"] }),
   );

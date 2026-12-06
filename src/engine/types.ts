@@ -38,6 +38,33 @@ export interface CharacterLayer {
   zIndex?: number;
   enter?: string;
 }
+export interface MinigameTrigger {
+  minigameId: string;
+  config?: Record<string, Value>;
+  winTarget?: string;
+  loseTarget?: string;
+}
+export type MinigameOutcome = "win" | "lose" | "quit";
+export interface MinigameResult {
+  outcome: MinigameOutcome;
+  score?: number;
+  variables?: Variables;
+}
+export interface MinigameDefinition {
+  id: string;
+  title: string;
+  description?: string;
+  mode: "registered" | "iframe";
+  componentId?: string;
+  src?: string;
+  scoreVariable?: string;
+  outcomeVariable?: string;
+  config?: Record<string, Value>;
+  unlock?: Condition;
+  onWin?: Effect[];
+  onLose?: Effect[];
+  onComplete?: Effect[];
+}
 export interface StoryLine {
   id: string;
   text: string;
@@ -51,6 +78,7 @@ export interface StoryLine {
   characterLayers?: CharacterLayer[];
   condition?: Condition;
   input?: { key: string; label: string; maxLength: number };
+  minigame?: MinigameTrigger;
 }
 export interface ChoiceFeedback {
   correct?: boolean;
@@ -99,6 +127,7 @@ export interface StoryNode {
   next?: string;
   routes?: StoryRoute[];
   evaluationId?: string;
+  minigame?: MinigameTrigger;
   choices?: StoryChoice[];
   onEnter?: Effect[];
   onComplete?: Effect[];
@@ -202,6 +231,7 @@ export interface StoryProject {
   };
   gallery?: { id: string; title: string; asset: string; unlock?: Condition }[];
   evaluations?: EvaluationProfile[];
+  minigames?: MinigameDefinition[];
   startNodeId: string;
   nodes: StoryNode[];
   materials: MaterialEntry[];

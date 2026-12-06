@@ -8,6 +8,7 @@ export const menuLabels: Record<string, string> = {
   notes: "旅者笔记",
   music: "音乐鉴赏",
   gallery: "画廊与结局",
+  minigames: "小游戏",
   clue: "证据",
   encyclopedia: "百科全书",
   newspaper: "报刊",
@@ -22,6 +23,7 @@ export const interfaceLabels: Record<string, string> = {
 export const interfaceFeatures: Record<string, string> = {
   musicGallery: "音乐鉴赏",
   gallery: "画廊与结局",
+  minigames: "小游戏",
   history: "历史回看",
   chapters: "章节目录",
   notes: "旅者笔记",

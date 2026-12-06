@@ -103,6 +103,19 @@ export function renameVariable(
       t.summary = rewriteText(t.summary, `evaluations.${i}.tiers.${j}.summary`);
     });
   });
+  p.minigames?.forEach((m, i) => {
+    if (m.scoreVariable)
+      m.scoreVariable = key(m.scoreVariable, `minigames.${i}.scoreVariable`);
+    if (m.outcomeVariable)
+      m.outcomeVariable = key(
+        m.outcomeVariable,
+        `minigames.${i}.outcomeVariable`,
+      );
+    condition(m.unlock, `minigames.${i}.unlock`);
+    effects(m.onWin, `minigames.${i}.onWin`);
+    effects(m.onLose, `minigames.${i}.onLose`);
+    effects(m.onComplete, `minigames.${i}.onComplete`);
+  });
   p.materials.forEach((item) =>
     condition(item.unlock, `materials.${item.id}.unlock`),
   );

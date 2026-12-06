@@ -18,6 +18,8 @@ import {
 } from "../engine/projectResources";
 import { SaveRecovery } from "./SaveRecovery";
 import { PlayerDialog } from "./PlayerDialog";
+import { MinigameHost } from "./MinigameHost";
+import type { MinigameDefinition } from "../engine/types";
 import {
   PlayerSlots,
   memoryStorage,
@@ -267,6 +269,8 @@ export function GameSession({
     setConfirmation({ message, action });
   const historyScroll = useRef(0);
   const [historySearch, setHistorySearch] = useState("");
+  const [activeMenuMinigame, setActiveMenuMinigame] =
+    useState<MinigameDefinition | null>(null);
   const [reduced, setReduced] = useState(
     () => matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
@@ -823,6 +827,7 @@ export function GameSession({
                 "notes",
                 "music",
                 "gallery",
+                ...(project.minigames?.length ? ["minigames"] : []),
                 "settings",
               ]
                 .filter((id) => featureEnabled(project, id))
@@ -1105,10 +1110,74 @@ export function GameSession({
                 </article>
               ))}
             </div>
+          ) : panel === "minigames" ? (
+            <div className="minigame-list">
+              {(project.minigames ?? []).map((m) => {
+                const unlocked = evaluateCondition(
+                  m.unlock,
+                  save.variables,
+                  save.visitedNodes,
+                  save,
+                );
+                return (
+                  <article className="minigame-item" key={m.id}>
+                    <div>
+                      <strong>{m.title}</strong>
+                      {m.description && <p>{m.description}</p>}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!unlocked}
+                      onClick={() => {
+                        setActiveMenuMinigame(m);
+                        setPanel(null);
+                      }}
+                    >
+                      {unlocked ? "开始游玩" : "未解锁"}
+                    </button>
+                  </article>
+                );
+              })}
+              {!project.minigames?.length && <p>暂无可游玩的小游戏。</p>}
+            </div>
           ) : (
             showMaterials(panel)
           )}
         </PlayerDialog>
+      )}
+      {(store.runtime.pendingMinigame || activeMenuMinigame) && (
+        <MinigameHost
+          definition={
+            store.runtime.pendingMinigame?.definition ?? activeMenuMinigame!
+          }
+          config={store.runtime.pendingMinigame?.trigger.config}
+          variables={save.variables}
+          onProgress={(patch) =>
+            invoke(() =>
+              store.updateMinigameProgress(
+                patch,
+                store.runtime.pendingMinigame ? undefined : activeMenuMinigame!,
+              ),
+            )
+          }
+          onFinish={(result) =>
+            invoke(() => {
+              if (store.runtime.pendingMinigame) {
+                store.completeMinigame(result);
+              } else if (activeMenuMinigame) {
+                store.completeMinigame(result, activeMenuMinigame);
+                setActiveMenuMinigame(null);
+              }
+            })
+          }
+          onCancel={() => {
+            if (store.runtime.pendingMinigame) {
+              invoke(() => store.completeMinigame({ outcome: "quit" }));
+            } else {
+              setActiveMenuMinigame(null);
+            }
+          }}
+        />
       )}
       {confirmation && (
         <PlayerDialog
