@@ -520,6 +520,14 @@ export function validateProject(input: unknown): ValidationIssue[] {
         path: `titleScreen.footerLinks.${i}.url`,
         message: "链接无效，请填写完整网址或相对路径。",
       });
+  if (
+    p.media.opening?.credits?.studioUrl &&
+    !validPublicLink(p.media.opening.credits.studioUrl)
+  )
+    issues.push({
+      path: "media.opening.credits.studioUrl",
+      message: "请输入有效的 HTTP(S)、mailto 或相对链接。",
+    });
   return issues;
 }
 export function assertProject(input: unknown): StoryProject {

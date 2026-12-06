@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject, CSSProperties } from "react";
 import type { StoryProject } from "./types";
+import { validPublicLink } from "./links";
 export function ReleasePresentation({
   project,
   mode,
@@ -92,7 +93,7 @@ export function ReleasePresentation({
               <strong key={k}>{k}</strong>
             ))}
             {p.studio && <small>{p.studio}</small>}
-            {p.studioUrl && (
+            {p.studioUrl && validPublicLink(p.studioUrl) && (
               <a href={p.studioUrl} target="_blank" rel="noreferrer">
                 {p.studioUrl.replace(/^https?:\/\//, "")}
               </a>
