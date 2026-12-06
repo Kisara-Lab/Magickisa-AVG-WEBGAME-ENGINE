@@ -1967,3 +1967,83 @@ button {
 .evaluation-card small {
   opacity: 0.78;
 }
+.minigame-host {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: rgba(8, 11, 18, 0.94);
+  color: #f6ead2;
+}
+.minigame-host-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid rgba(213, 170, 87, 0.35);
+}
+.minigame-host-header button {
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(213, 170, 87, 0.55);
+  background: rgba(213, 170, 87, 0.16);
+  color: inherit;
+  cursor: pointer;
+}
+.minigame-host-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.minigame-iframe {
+  width: min(960px, 100%);
+  height: min(680px, 100%);
+  border: 1px solid rgba(213, 170, 87, 0.4);
+  border-radius: 10px;
+  background: #0b101b;
+}
+.minigame-shooter {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+.minigame-shooter-hud {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: #f3c86e;
+}
+.minigame-shooter-canvas {
+  max-width: 100%;
+  max-height: 70vh;
+  border: 1px solid rgba(213, 170, 87, 0.5);
+  border-radius: 10px;
+  touch-action: none;
+}
+.minigame-shooter-hint {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.78;
+}
+.minigame-list {
+  display: grid;
+  gap: 10px;
+}
+.minigame-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(213, 170, 87, 0.35);
+}
+.minigame-item p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  opacity: 0.8;
+}

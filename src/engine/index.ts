@@ -42,3 +42,10 @@ export { ReleasePresentation } from "./ReleasePresentation";
 export { PresentationRegistry } from "./presentation";
 export { AvgEngine } from "./engine";
 export { TitleScreenHost } from "./TitleScreenHost";
+export {
+  minigameRegistry,
+  MINIGAME_INIT_MESSAGE,
+  MINIGAME_PROGRESS_MESSAGE,
+  MINIGAME_FINISH_MESSAGE,
+} from "./minigame";
+export type { MinigameComponentProps } from "./minigame";

@@ -1,5 +1,14 @@
 import { describeError } from "./errors";
-import type { EngineSave, StoryProject, StoryChoice, Value } from "./types";
+import type {
+  EngineSave,
+  MinigameDefinition,
+  MinigameResult,
+  MinigameTrigger,
+  StoryProject,
+  StoryChoice,
+  Value,
+  Variables,
+} from "./types";
 import { evaluateCondition } from "./condition";
 import { applyEffects } from "./effects";
 import { snapshot, importSave } from "./save";
@@ -15,9 +24,17 @@ export interface PendingChoiceFeedback {
   retryOnWrong: boolean;
   target?: string;
 }
+export interface PendingMinigame {
+  trigger: MinigameTrigger;
+  definition: MinigameDefinition;
+  source: "line" | "node";
+  token: string;
+}
 export class StoryRuntime {
   availabilityError = "";
   pendingFeedback: PendingChoiceFeedback | null = null;
+  pendingMinigame: PendingMinigame | null = null;
+  private completedMinigameTokens = new Set<string>();
   private indexedNodes?: StoryProject["nodes"];
   private nodeIndex = new Map<string, number>();
   private nodeCount = -1;
@@ -43,6 +60,7 @@ export class StoryRuntime {
   ) {
     this.enter();
     this.skipHidden();
+    this.scheduleMinigame();
     this.syncPosition();
   }
   get node() {
@@ -67,7 +85,8 @@ export class StoryRuntime {
       !this.done ||
       this.save.presentation ||
       this.save.sequence ||
-      this.pendingFeedback
+      this.pendingFeedback ||
+      this.pendingMinigame
     )
       return [];
     try {
@@ -229,8 +248,110 @@ export class StoryRuntime {
       this.save.completedEndings.push(this.node.ending);
     this.unlock();
   }
+  private scheduleMinigame() {
+    if (
+      this.save.presentation ||
+      this.save.sequence ||
+      this.pendingFeedback ||
+      this.pendingMinigame ||
+      !this.node
+    )
+      return;
+    const trigger = !this.done ? this.line?.minigame : this.node.minigame;
+    if (!trigger) return;
+    const source = !this.done ? ("line" as const) : ("node" as const);
+    const token =
+      source === "line" ? `line:${this.line!.id}` : `node:${this.node.id}`;
+    if (this.completedMinigameTokens.has(token)) return;
+    const definition = this.project.minigames?.find(
+      (m) => m.id === trigger.minigameId,
+    );
+    if (!definition) return;
+    this.pendingMinigame = { trigger, definition, source, token };
+  }
+  updateMinigameProgress(
+    patch: { score?: number; variables?: Variables },
+    definitionOverride?: MinigameDefinition,
+  ) {
+    const def = definitionOverride ?? this.pendingMinigame?.definition;
+    if (
+      def?.scoreVariable &&
+      patch.score !== undefined &&
+      Number.isFinite(patch.score)
+    ) {
+      this.save.variables[def.scoreVariable] = patch.score;
+    }
+    if (patch.variables) {
+      for (const [k, v] of Object.entries(patch.variables)) {
+        valueSchema.parse(v);
+        this.save.variables[k] = structuredClone(v);
+      }
+    }
+    this.unlock();
+    return this.syncPosition();
+  }
+  completeMinigame(
+    result: MinigameResult,
+    definitionOverride?: MinigameDefinition,
+  ) {
+    const active = this.pendingMinigame;
+    const def = definitionOverride ?? active?.definition;
+    if (!def) return this.syncPosition();
+    if (
+      def.scoreVariable &&
+      result.score !== undefined &&
+      Number.isFinite(result.score)
+    ) {
+      this.save.variables[def.scoreVariable] = result.score;
+    }
+    if (def.outcomeVariable) {
+      this.save.variables[def.outcomeVariable] = result.outcome;
+    }
+    if (result.variables) {
+      for (const [k, v] of Object.entries(result.variables)) {
+        valueSchema.parse(v);
+        this.save.variables[k] = structuredClone(v);
+      }
+    }
+    if (result.outcome === "win" && def.onWin?.length) {
+      this.save = applyEffects(this.save, def.onWin);
+    } else if (result.outcome === "lose" && def.onLose?.length) {
+      this.save = applyEffects(this.save, def.onLose);
+    }
+    if (def.onComplete?.length) {
+      this.save = applyEffects(this.save, def.onComplete);
+    }
+    this.unlock();
+    if (active && !definitionOverride) {
+      const { trigger, source, token } = active;
+      this.completedMinigameTokens.add(token);
+      this.pendingMinigame = null;
+      this.checkpoint({
+        speaker: "小游戏",
+        text: `${def.title} · ${result.outcome}`,
+      });
+      if (result.outcome === "win" && trigger.winTarget) {
+        this.move(trigger.winTarget);
+        return this.syncPosition();
+      }
+      if (result.outcome === "lose" && trigger.loseTarget) {
+        this.move(trigger.loseTarget);
+        return this.syncPosition();
+      }
+      if (source === "line" && result.outcome !== "quit") {
+        if (this.line && !this.save.readLineIds.includes(this.line.id))
+          this.save.readLineIds.push(this.line.id);
+        this.save.lineIndex++;
+        this.skipHidden();
+        this.scheduleMinigame();
+      }
+    }
+    return this.syncPosition();
+  }
   private move(id: string, same = false) {
     this.pendingFeedback = null;
+    this.pendingMinigame = null;
+    if (!same) this.completedMinigameTokens.clear();
     this.save.sequence = null;
     this.save.terminalSequence = null;
     this.save.sequenceTokens = same ? ["enter", "exit"] : [];
@@ -241,8 +362,10 @@ export class StoryRuntime {
     this.save.visitedNodes = [...new Set([...this.save.visitedNodes, id])];
     if (!same) this.enter();
     this.skipHidden();
+    this.scheduleMinigame();
   }
   advance() {
+    if (this.pendingMinigame) return this.syncPosition();
     if (this.pendingFeedback) return this.dismissFeedback();
     if (this.save.presentation || this.save.sequence || !this.node)
       return this.syncPosition();
@@ -264,6 +387,7 @@ export class StoryRuntime {
       });
       this.save.lineIndex++;
       this.skipHidden();
+      this.scheduleMinigame();
       return this.syncPosition();
     }
     if (!this.save.completed) {

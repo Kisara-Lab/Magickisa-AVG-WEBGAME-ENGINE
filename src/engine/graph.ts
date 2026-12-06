@@ -60,6 +60,66 @@ export function analyzeGraph(project: StoryProject) {
             crossChapter: n.chapter !== byId.get(t.target)?.chapter,
           }))
       : []),
+    ...(n.minigame?.winTarget
+      ? [
+          {
+            key: JSON.stringify([n.id, "route", "minigame:win"]),
+            from: n.id,
+            to: n.minigame.winTarget,
+            kind: "route" as const,
+            id: "minigame:win",
+            label: "小游戏胜利",
+            conditional: true,
+            crossChapter: n.chapter !== byId.get(n.minigame.winTarget)?.chapter,
+          },
+        ]
+      : []),
+    ...(n.minigame?.loseTarget
+      ? [
+          {
+            key: JSON.stringify([n.id, "route", "minigame:lose"]),
+            from: n.id,
+            to: n.minigame.loseTarget,
+            kind: "route" as const,
+            id: "minigame:lose",
+            label: "小游戏失败",
+            conditional: true,
+            crossChapter: n.chapter !== byId.get(n.minigame.loseTarget)?.chapter,
+          },
+        ]
+      : []),
+    ...n.lines.flatMap((l) => [
+      ...(l.minigame?.winTarget
+        ? [
+            {
+              key: JSON.stringify([n.id, "route", `minigame:${l.id}:win`]),
+              from: n.id,
+              to: l.minigame.winTarget,
+              kind: "route" as const,
+              id: `minigame:${l.id}:win`,
+              label: "小游戏胜利",
+              conditional: true,
+              crossChapter:
+                n.chapter !== byId.get(l.minigame.winTarget)?.chapter,
+            },
+          ]
+        : []),
+      ...(l.minigame?.loseTarget
+        ? [
+            {
+              key: JSON.stringify([n.id, "route", `minigame:${l.id}:lose`]),
+              from: n.id,
+              to: l.minigame.loseTarget,
+              kind: "route" as const,
+              id: `minigame:${l.id}:lose`,
+              label: "小游戏失败",
+              conditional: true,
+              crossChapter:
+                n.chapter !== byId.get(l.minigame.loseTarget)?.chapter,
+            },
+          ]
+        : []),
+    ]),
     ...(n.choices ?? []).map((c) => ({
       key: JSON.stringify([n.id, "choice", c.id]),
       from: n.id,

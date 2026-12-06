@@ -1202,7 +1202,52 @@ export function ScriptEditor({
               onChange(n);
             }}
           />
+          <Field
+            label="场景结束触发小游戏"
+            value={node.minigame?.minigameId ?? ""}
+            options={[
+              { value: "", label: "不触发小游戏" },
+              ...(project.minigames ?? []).map((m) => ({
+                value: m.id,
+                label: m.title || m.id,
+              })),
+            ]}
+            onChange={(minigameId) => {
+              const n = { ...node };
+              if (minigameId) n.minigame = { ...n.minigame, minigameId };
+              else delete n.minigame;
+              onChange(n);
+            }}
+          />
         </div>
+        {node.minigame && (
+          <div className="st-fields">
+            <TargetPicker
+              nodes={project.nodes}
+              label="小游戏胜利跳转（可选）"
+              allowEmpty
+              value={node.minigame.winTarget ?? ""}
+              onChange={(winTarget) => {
+                const next = { ...node.minigame! };
+                if (winTarget) next.winTarget = winTarget;
+                else delete next.winTarget;
+                onChange({ ...node, minigame: next });
+              }}
+            />
+            <TargetPicker
+              nodes={project.nodes}
+              label="小游戏失败跳转（可选）"
+              allowEmpty
+              value={node.minigame.loseTarget ?? ""}
+              onChange={(loseTarget) => {
+                const next = { ...node.minigame! };
+                if (loseTarget) next.loseTarget = loseTarget;
+                else delete next.loseTarget;
+                onChange({ ...node, minigame: next });
+              }}
+            />
+          </div>
+        )}
         <div className="st-rule">
           <div className="st-inline">
             <strong>条件自动路由（按顺序匹配，优先于下一场景）</strong>

@@ -161,6 +161,20 @@ export class EngineStore {
     this.runtime.dismissFeedback();
     return this.commit(true);
   }
+  updateMinigameProgress(
+    patch: Parameters<StoryRuntime["updateMinigameProgress"]>[0],
+    definitionOverride?: Parameters<StoryRuntime["updateMinigameProgress"]>[1],
+  ) {
+    this.runtime.updateMinigameProgress(patch, definitionOverride);
+    return this.commit(false);
+  }
+  completeMinigame(
+    result: Parameters<StoryRuntime["completeMinigame"]>[0],
+    definitionOverride?: Parameters<StoryRuntime["completeMinigame"]>[1],
+  ) {
+    this.runtime.completeMinigame(result, definitionOverride);
+    return this.commit(true);
+  }
   jump(id: string, line = 0) {
     this.runtime.jump(id, line);
     return this.commit(true, { kind: "jump" });
