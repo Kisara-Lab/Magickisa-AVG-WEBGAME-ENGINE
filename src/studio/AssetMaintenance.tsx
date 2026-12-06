@@ -40,7 +40,20 @@ export function AssetMaintenance({
     setInfo(undefined);
     setFile(undefined);
     setConfirm(undefined);
-  }, [url]);
+    if (!url || dirty) return;
+    let active = true;
+    void studioRequest("modern", `assets/inspect?url=${encodeURIComponent(url)}`)
+      .then((next) => {
+        if (active) {
+          setInfo(next);
+          setError("");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [url, dirty]);
   useEffect(() => () => abort.current?.abort(), []);
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -54,7 +67,11 @@ export function AssetMaintenance({
     }
   };
   return (
-    <Fold title="素材检查、替换与恢复" summary="校验文件版本 · 修改前自动备份">
+    <Fold
+      title="素材检查、替换、删除与恢复"
+      summary="校验文件版本 · 修改前自动备份"
+      defaultOpen
+    >
       <p>
         引用检查基于磁盘工程；先保存或放弃未保存工程与
         JSON。替换沿用原路径，会影响所有使用位置；删除仅允许无引用文件。
