@@ -893,9 +893,19 @@ export function Studio() {
   }
   previewAction.current = () =>
     void runPreview(section === "presentations" ? mode : "scene");
+  const lastLineRef = useRef<Record<string, string>>({});
   function select(id: string) {
+    if (selected && node?.lines[lineIndex]?.id) {
+      lastLineRef.current[selected] = node.lines[lineIndex].id;
+    }
+    if (id === selected) return;
+    const target = project?.nodes.find((n) => n.id === id);
+    const savedLineId = lastLineRef.current[id];
+    const found = savedLineId
+      ? (target?.lines.findIndex((l) => l.id === savedLineId) ?? -1)
+      : -1;
     setSelected(id);
-    setLine(0);
+    setLine(found >= 0 ? found : 0);
   }
   function showJson() {
     if (project && !rawDirty) {
@@ -1208,7 +1218,7 @@ export function Studio() {
         navigationVersion,
       }}
     >
-      <AssetPickerProvider files={files} profile={profile}>
+      <AssetPickerProvider files={files} profile={profile} onUpload={upload}>
         <div
           className={`studio-root ${previewVisible ? "" : "preview-closed"} ${layout.sidebar ? "" : "sidebar-closed"}`}
           data-section={section}
